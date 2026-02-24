@@ -1,0 +1,143 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String?
+  password      String
+  name          String
+  role          UserRole       @default(USER)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  username      String         @unique
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  revoked   Boolean  @default(false)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  details   Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@map("audit_logs")
+}
+
+model Customer {
+  customer_id String   @id @default(uuid())
+  name        String
+  phone       String?
+  documento   String?  @unique
+  email       String?
+  direccion   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  sales       Sale[]
+
+  @@map("customers")
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  nombre      String
+  descripcion String?
+  color       String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+  sales       Sale[]
+
+  @@map("categories")
+}
+
+model Product {
+  id             String   @id @default(uuid())
+  ref            String   @unique
+  nombre         String
+  costoBase      Float
+  precioSugerido Float
+  imagen         String?
+  stock          Int      @default(0)
+  stockMinimo    Int      @default(5)
+  categoriaId    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  category       Category @relation(fields: [categoriaId], references: [id], onDelete: Cascade)
+  sales          Sale[]
+
+  @@map("products")
+}
+
+model Sale {
+  id          String   @id @default(uuid())
+  modeloId    String
+  ref         String?
+  modelo      String?
+  neto        Float
+  iva19       Float
+  total       Float
+  cuota1      Float    @default(0)
+  cuota2      Float    @default(0)
+  deuda       Float
+  venta       Float
+  ganancias   Float
+  clienteId   String
+  fecha       DateTime @default(now())
+  estado      String
+  notas       String?
+  costoBase   Float?
+  categoriaId String
+  invoiceUrl  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relaciones
+  product     Product  @relation(fields: [modeloId], references: [id], onDelete: Cascade)
+  customer    Customer @relation(fields: [clienteId], references: [customer_id], onDelete: Cascade)
+  category    Category @relation(fields: [categoriaId], references: [id], onDelete: Cascade)
+  payments    Payment[]
+
+  @@map("sales")
+}
+
+model Payment {
+  id        String   @id @default(uuid())
+  saleId    String
+  sale      Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  monto     Float
+  fecha     DateTime @default(now())
+  metodo    String
+  notas     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("payments")
+}
+
+enum UserRole {
+  ADMIN
+  USER
+}

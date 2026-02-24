@@ -1,0 +1,143 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 
+  Sistema de Diseño Premium - V&H Store
+  Paleta inspirada en relojería y joyería de lujo
+  Colores: Negro Obsidiana, Oro Champagne, Platino, Marfil
+*/
+
+@layer base {
+  :root {
+    /* Fondo: Blanco Marfil para pureza */
+    --background: 0 0% 100%;
+    --foreground: 222 47% 11%;
+
+    /* Cards: Estándar Luxe */
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    /* Primary: Negro Obsidiana */
+    --primary: 0 0% 5%;
+    --primary-foreground: 0 0% 98%;
+
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 222 47% 11%;
+
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 47%;
+
+    /* Accent: Oro Champagne (ADN V&H Luxe) */
+    --accent: 38 45% 56%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 210 40% 98%;
+
+    --success: 142 71% 45%;
+
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 38 45% 56%;
+
+    --radius: 1.25rem;
+  }
+
+  .dark {
+    /* Negro Obsidiana Puro para Lujo */
+    --background: 0 0% 5%;
+    --foreground: 0 0% 98%;
+
+    --card: 0 0% 8%;
+    --card-foreground: 0 0% 98%;
+
+    --popover: 0 0% 8%;
+    --popover-foreground: 0 0% 98%;
+
+    --primary: 38 45% 56%;
+    /* En oscuro el primario puede ser el oro */
+    --primary-foreground: 0 0% 5%;
+
+    --secondary: 0 0% 12%;
+    --secondary-foreground: 0 0% 98%;
+
+    --muted: 0 0% 12%;
+    --muted-foreground: 0 0% 65%;
+
+    /* Acento se mantiene idéntico para consistencia de marca */
+    --accent: 38 45% 56%;
+    --accent-foreground: 0 0% 100%;
+
+    --border: 0 0% 15%;
+    --input: 0 0% 15%;
+    --ring: 38 45% 56%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+/* Sistema Luxe - Consistencia Absoluta */
+@layer utilities {
+  .luxe-card {
+    @apply bg-card rounded-2xl border border-border/50 shadow-sm p-6 hover:shadow-md transition-all duration-300;
+  }
+
+  .luxe-card-dark {
+    @apply bg-card/50 backdrop-blur-sm border-white/5 shadow-xl;
+  }
+
+  .luxe-gradient {
+    @apply bg-gradient-to-br from-primary via-primary/95 to-primary/80;
+  }
+
+  .luxe-header {
+    @apply relative overflow-hidden rounded-3xl p-8 mb-8 text-white luxe-gradient;
+  }
+
+  .luxe-button-gold {
+    @apply bg-accent text-accent-foreground hover:bg-accent/90 shadow-lg shadow-accent/20 transition-all duration-300 active:scale-95;
+  }
+
+  .luxe-text-gold {
+    @apply text-accent font-semibold;
+  }
+}
+
+/* Scrollbar personalizada */
+@layer utilities {
+  .scrollbar-luxury {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--accent)) transparent;
+  }
+
+  .scrollbar-luxury::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .scrollbar-luxury::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-luxury::-webkit-scrollbar-thumb {
+    background: hsl(var(--accent) / 0.3);
+    border-radius: 3px;
+  }
+
+  .scrollbar-luxury::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--accent) / 0.5);
+  }
+}
