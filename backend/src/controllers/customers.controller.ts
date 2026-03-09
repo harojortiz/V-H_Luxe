@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import prisma from '../lib/prisma';
 import { createCustomerSchema, updateCustomerSchema } from '../schemas/customer.schema';
 import { parsePaginationParams, buildCursorPagination, createPaginatedResponse } from '../lib/pagination';
+import { getNextId } from '../lib/idGenerator';
 
 export const customersController = {
     // GET /customers/findAll
@@ -82,8 +83,14 @@ export const customersController = {
         try {
             const validatedData = createCustomerSchema.parse(req.body);
 
+            // Generar ID consecutivo
+            const customer_id = await getNextId('customer', 'customer_id');
+
             const customer = await prisma.customer.create({
-                data: validatedData,
+                data: {
+                    ...validatedData,
+                    customer_id,
+                },
             });
 
             res.status(201).json(customer);

@@ -1,7 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
-import { authService } from '@/services/authService';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 // Crear instancia de axios configurada
 const apiClient = axios.create({
@@ -51,7 +50,7 @@ apiClient.interceptors.response.use(
 
             try {
                 // Intentar refrescar el token (el refreshToken está en cookies httpOnly)
-                await authService.refreshToken();
+                await axios.post(`${API_URL}/auth/refresh-token`, {}, { withCredentials: true });
 
                 // Procesar cola de peticiones fallidas
                 processQueue(null);

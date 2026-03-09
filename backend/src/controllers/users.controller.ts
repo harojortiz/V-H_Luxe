@@ -4,6 +4,7 @@ import prisma from '../lib/prisma';
 import { createUserSchema, updateUserSchema } from '../schemas/users.schema';
 import { auditService } from '../services/audit.service';
 import { AuthRequest } from '../middleware/auth.middleware';
+import { getNextId } from '../lib/idGenerator';
 
 export const usersController = {
     // GET /users
@@ -66,8 +67,11 @@ export const usersController = {
 
             const hashedPassword = await bcrypt.hash(validatedData.password, 10);
 
+            const id = await getNextId('user');
+
             const user = await prisma.user.create({
                 data: {
+                    id,
                     username,
                     email: validatedData.email || null,
                     password: hashedPassword,

@@ -79,6 +79,7 @@ export function GlobalSearch() {
                 value={query}
                 onValueChange={setQuery}
                 className="border-none focus:ring-0"
+                aria-label="Buscador global"
             />
             <CommandList>
                 <CommandEmpty className="py-6 text-center text-sm">

@@ -31,7 +31,7 @@ import {
 import { toast } from 'sonner';
 import { Loader2, Plus, Pencil, Trash2, Shield, ShieldAlert } from 'lucide-react';
 import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
+import { es } from 'date-fns/locale/es';
 
 export default function Users() {
     const [users, setUsers] = useState<User[]>([]);
@@ -91,8 +91,9 @@ export default function Users() {
             await usersService.delete(id);
             toast.success('Usuario eliminado');
             fetchUsers();
-        } catch (error: any) {
-            toast.error(error.response?.data?.error || 'Error al eliminar usuario');
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string } } };
+            toast.error(err.response?.data?.error || 'Error al eliminar usuario');
         }
     };
 
@@ -118,8 +119,9 @@ export default function Users() {
             }
             setIsDialogOpen(false);
             fetchUsers();
-        } catch (error: any) {
-            toast.error(error.response?.data?.error || 'Error al guardar usuario');
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string } } };
+            toast.error(err.response?.data?.error || 'Error al guardar usuario');
         } finally {
             setIsSaving(false);
         }
@@ -168,8 +170,8 @@ export default function Users() {
                                     <TableCell>{user.email || '-'}</TableCell>
                                     <TableCell>
                                         <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${user.role === 'ADMIN'
-                                                ? 'bg-primary/10 text-primary'
-                                                : 'bg-secondary text-secondary-foreground'
+                                            ? 'bg-primary/10 text-primary'
+                                            : 'bg-secondary text-secondary-foreground'
                                             }`}>
                                             {user.role === 'ADMIN' ? <ShieldAlert className="w-3 h-3 mr-1" /> : <Shield className="w-3 h-3 mr-1" />}
                                             {user.role}

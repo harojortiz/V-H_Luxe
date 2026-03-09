@@ -7,6 +7,8 @@ import { AuthRequest } from '../middleware/auth.middleware';
 import crypto from 'crypto';
 import { auditService } from '../services/audit.service';
 import { config } from '../config/env';
+import logger from '../lib/logger';
+import { getNextId } from '../lib/idGenerator';
 
 const JWT_SECRET = config.jwtSecret;
 const JWT_EXPIRES_IN = config.jwtExpiresIn;
@@ -58,8 +60,10 @@ export const authController = {
             const hashedPassword = await bcrypt.hash(validatedData.password, 10);
 
             // Crear usuario
+            const userId = await getNextId('user');
             const user = await prisma.user.create({
                 data: {
+                    id: userId,
                     username,
                     email: validatedData.email,
                     password: hashedPassword,
@@ -91,8 +95,10 @@ export const authController = {
             const refreshTokenValue = crypto.randomBytes(40).toString('hex');
             const refreshTokenExpiresAt = new Date();
             refreshTokenExpiresAt.setDate(refreshTokenExpiresAt.getDate() + 30); // 30 days
+            const refreshTokenId = await getNextId('refreshToken');
             await prisma.refreshToken.create({
                 data: {
+                    id: refreshTokenId,
                     token: refreshTokenValue,
                     userId: user.id,
                     expiresAt: refreshTokenExpiresAt,
@@ -113,14 +119,14 @@ export const authController = {
             res.cookie('accessToken', token, {
                 httpOnly: true,
                 secure: config.nodeEnv === 'production', // Solo HTTPS en producción
-                sameSite: 'strict',
+                sameSite: 'lax',
                 maxAge: 7 * 24 * 60 * 60 * 1000 // 7 días
             });
 
             res.cookie('refreshToken', refreshTokenValue, {
                 httpOnly: true,
                 secure: config.nodeEnv === 'production',
-                sameSite: 'strict',
+                sameSite: 'lax',
                 maxAge: 30 * 24 * 60 * 60 * 1000 // 30 días
             });
 
@@ -144,17 +150,29 @@ export const authController = {
         try {
             const validatedData = loginSchema.parse(req.body);
 
-            // Buscar usuario por username
-            const user = await prisma.user.findUnique({
-                where: { username: validatedData.username },
+            // Buscar usuario por username (insensible a mayúsculas/minúsculas)
+            console.log('--- LOGIN ATTEMPT ---');
+            console.log('Username received:', `"${validatedData.username}"`);
+            logger.debug(`Intento de login para usuario: "${validatedData.username}"`);
+            const user = await prisma.user.findFirst({
+                where: {
+                    username: {
+                        equals: validatedData.username,
+                        mode: 'insensitive'
+                    }
+                },
             });
 
             if (!user) {
+                console.log('User not found in DB');
                 return res.status(401).json({ error: 'Credenciales inválidas' });
             }
 
+            console.log('User found:', user.username);
+
             // Verificar contraseña
             const isPasswordValid = await bcrypt.compare(validatedData.password, user.password);
+            console.log('Password valid:', isPasswordValid);
 
             if (!isPasswordValid) {
                 return res.status(401).json({ error: 'Credenciales inválidas' });
@@ -175,8 +193,10 @@ export const authController = {
             const refreshTokenValue = crypto.randomBytes(40).toString('hex');
             const refreshTokenExpiresAt = new Date();
             refreshTokenExpiresAt.setDate(refreshTokenExpiresAt.getDate() + 30);
+            const refreshTokenId = await getNextId('refreshToken');
             await prisma.refreshToken.create({
                 data: {
+                    id: refreshTokenId,
                     token: refreshTokenValue,
                     userId: user.id,
                     expiresAt: refreshTokenExpiresAt,
@@ -197,14 +217,14 @@ export const authController = {
             res.cookie('accessToken', token, {
                 httpOnly: true,
                 secure: config.nodeEnv === 'production',
-                sameSite: 'strict',
+                sameSite: 'lax',
                 maxAge: 7 * 24 * 60 * 60 * 1000
             });
 
             res.cookie('refreshToken', refreshTokenValue, {
                 httpOnly: true,
                 secure: config.nodeEnv === 'production',
-                sameSite: 'strict',
+                sameSite: 'lax',
                 maxAge: 30 * 24 * 60 * 60 * 1000
             });
 
@@ -219,7 +239,7 @@ export const authController = {
                 },
             });
         } catch (error: any) {
-            console.error('Error al iniciar sesión:', error);
+            console.error('Error al iniciar sesión:', String(error));
 
             if (error.name === 'ZodError') {
                 return res.status(400).json({ error: 'Datos inválidos', details: error.errors });
@@ -236,13 +256,13 @@ export const authController = {
             res.clearCookie('accessToken', {
                 httpOnly: true,
                 secure: config.nodeEnv === 'production',
-                sameSite: 'strict'
+                sameSite: 'lax'
             });
 
             res.clearCookie('refreshToken', {
                 httpOnly: true,
                 secure: config.nodeEnv === 'production',
-                sameSite: 'strict'
+                sameSite: 'lax'
             });
 
             res.json({ message: 'Sesión cerrada exitosamente' });
@@ -372,47 +392,79 @@ export const authController = {
     // POST /auth/refresh-token
     refreshToken: async (req: Request, res: Response) => {
         try {
-            const { refreshToken } = req.body;
+            // Obtener refreshToken de cookies
+            const refreshToken = req.cookies?.refreshToken;
+
             if (!refreshToken) {
-                return res.status(400).json({ error: 'Refresh token required' });
+                return res.status(401).json({ error: 'Refresh token no proporcionado' });
             }
+
             const storedToken = await prisma.refreshToken.findUnique({
                 where: { token: refreshToken },
                 include: { user: true },
             });
+
             if (!storedToken || storedToken.revoked || storedToken.expiresAt < new Date()) {
-                return res.status(401).json({ error: 'Invalid or expired refresh token' });
+                // Si el token es inválido o expiró, limpiar las cookies
+                res.clearCookie('accessToken');
+                res.clearCookie('refreshToken');
+                return res.status(401).json({ error: 'Sesión expirada o inválida' });
             }
-            // Generate new JWT
-            const newToken = jwt.sign(
+
+            // Generar nuevo JWT
+            const user = storedToken.user;
+            const token = jwt.sign(
                 {
-                    userId: storedToken.user.id,
-                    username: storedToken.user.username,
-                    email: storedToken.user.email,
-                    role: storedToken.user.role,
+                    userId: user.id,
+                    username: user.username,
+                    email: user.email,
+                    role: user.role,
                 },
                 JWT_SECRET,
                 { expiresIn: JWT_EXPIRES_IN } as jwt.SignOptions
             );
-            // Optionally rotate refresh token
+
+            // Opcionalmente rotar el refresh token para mayor seguridad
             const newRefreshTokenValue = crypto.randomBytes(40).toString('hex');
             const newExpiresAt = new Date();
             newExpiresAt.setDate(newExpiresAt.getDate() + 30);
+
+            // Marcar el anterior como revocado
             await prisma.refreshToken.update({
                 where: { token: refreshToken },
                 data: { revoked: true },
             });
+
+            // Crear el nuevo
+            const newRefreshTokenId = await getNextId('refreshToken');
             await prisma.refreshToken.create({
                 data: {
+                    id: newRefreshTokenId,
                     token: newRefreshTokenValue,
-                    userId: storedToken.user.id,
+                    userId: user.id,
                     expiresAt: newExpiresAt,
                 },
             });
-            return res.json({ token: newToken, refreshToken: newRefreshTokenValue });
+
+            // Establecer nuevas cookies
+            res.cookie('accessToken', token, {
+                httpOnly: true,
+                secure: config.nodeEnv === 'production',
+                sameSite: 'lax',
+                maxAge: 7 * 24 * 60 * 60 * 1000
+            });
+
+            res.cookie('refreshToken', newRefreshTokenValue, {
+                httpOnly: true,
+                secure: config.nodeEnv === 'production',
+                sameSite: 'lax',
+                maxAge: 30 * 24 * 60 * 60 * 1000
+            });
+
+            return res.json({ message: 'Token refrescado correctamente' });
         } catch (error: any) {
             console.error('Error refreshing token:', error);
-            return res.status(500).json({ error: 'Error refreshing token' });
+            return res.status(500).json({ error: 'Error al refrescar sesión' });
         }
     },
 };

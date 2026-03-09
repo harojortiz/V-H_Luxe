@@ -26,7 +26,7 @@ export function SalesChart({ data }: SalesChartProps) {
         originalDate: item.date
     }));
 
-    const handlePointClick = (data: any) => {
+    const handlePointClick = (data: { originalDate?: string }) => {
         if (data && data.originalDate) {
             // Navegar a ventas filtradas por fecha (si el sistema lo soporta)
             // Por ahora, navegamos a la lista general de ventas.
@@ -38,7 +38,7 @@ export function SalesChart({ data }: SalesChartProps) {
 
     return (
         <Card className="luxe-card border-none overflow-hidden h-full">
-            <CardHeader className="p-6 border-b border-border/50 bg-muted/30">
+            <CardHeader className="p-6 border-b border-white/10 bg-white/5 dark:bg-black/20">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center">
@@ -65,7 +65,7 @@ export function SalesChart({ data }: SalesChartProps) {
 
                 <div className="h-[280px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={chartData} onClick={(e: any) => e && e.activePayload && handlePointClick(e.activePayload[0].payload)}>
+                        <LineChart data={chartData} onClick={(e: { activePayload?: Array<{ payload: { originalDate?: string } }> }) => e && e.activePayload && handlePointClick(e.activePayload[0].payload)}>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
                             <XAxis
                                 dataKey="fecha"
@@ -83,10 +83,10 @@ export function SalesChart({ data }: SalesChartProps) {
                             />
                             <Tooltip
                                 contentStyle={{
-                                    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                                    border: 'none',
+                                    backgroundColor: 'hsl(var(--card))',
+                                    border: '1px solid hsl(var(--border))',
                                     borderRadius: '12px',
-                                    boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
+                                    boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.2)',
                                     padding: '12px'
                                 }}
                                 itemStyle={{
@@ -95,7 +95,7 @@ export function SalesChart({ data }: SalesChartProps) {
                                     fontSize: '12px'
                                 }}
                                 labelStyle={{
-                                    color: '#64748b',
+                                    color: 'hsl(var(--muted-foreground))',
                                     fontSize: '10px',
                                     fontWeight: 'bold',
                                     textTransform: 'uppercase',

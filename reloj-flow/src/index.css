@@ -58,8 +58,8 @@
     --popover: 0 0% 8%;
     --popover-foreground: 0 0% 98%;
 
-    --primary: 38 45% 56%;
-    /* En oscuro el primario puede ser el oro */
+    --primary: 0 0% 98%;
+    /* En oscuro el primario debe ser claro / blanco */
     --primary-foreground: 0 0% 5%;
 
     --secondary: 0 0% 12%;
@@ -92,15 +92,16 @@
 /* Sistema Luxe - Consistencia Absoluta */
 @layer utilities {
   .luxe-card {
-    @apply bg-card rounded-2xl border border-border/50 shadow-sm p-6 hover:shadow-md transition-all duration-300;
+    @apply bg-white/40 dark:bg-black/20 backdrop-blur-2xl border border-white/50 dark:border-white/10 shadow-2xl p-6 rounded-3xl hover:shadow-accent/10 transition-all duration-500;
+    box-shadow: inset 0 0 20px 0 rgba(255, 255, 255, 0.05), 0 10px 30px -10px rgba(0, 0, 0, 0.1);
   }
 
   .luxe-card-dark {
-    @apply bg-card/50 backdrop-blur-sm border-white/5 shadow-xl;
+    @apply bg-black/20 backdrop-blur-3xl border-white/10 shadow-2xl;
   }
 
   .luxe-gradient {
-    @apply bg-gradient-to-br from-primary via-primary/95 to-primary/80;
+    background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 50%, #000000 100%);
   }
 
   .luxe-header {
@@ -108,11 +109,42 @@
   }
 
   .luxe-button-gold {
-    @apply bg-accent text-accent-foreground hover:bg-accent/90 shadow-lg shadow-accent/20 transition-all duration-300 active:scale-95;
+    @apply bg-accent text-accent-foreground shadow-lg shadow-accent/20 transition-all duration-300 active:scale-95 relative overflow-hidden;
+  }
+
+  /* Efecto Liquid Glass al pasar el mouse */
+  .liquid-glass-hover {
+    @apply relative overflow-hidden transition-all duration-500;
+  }
+
+  .liquid-glass-hover::after {
+    content: "";
+    @apply absolute inset-0 opacity-0 transition-opacity duration-500 pointer-events-none;
+    background: linear-gradient(120deg,
+        transparent,
+        rgba(255, 255, 255, 0.4),
+        transparent);
+    transform: translateX(-100%);
+  }
+
+  .liquid-glass-hover:hover::after {
+    @apply opacity-100;
+    transform: translateX(100%);
+    transition: transform 0.8s ease-in-out, opacity 0.5s;
+  }
+
+  /* Variante más intensa para botones oscuros */
+  .dark .liquid-glass-hover:hover {
+    border-color: hsl(var(--accent) / 0.3);
+    box-shadow: 0 0 20px rgba(212, 165, 116, 0.2);
   }
 
   .luxe-text-gold {
     @apply text-accent font-semibold;
+  }
+
+  .luxe-dropdown {
+    @apply bg-white/80 dark:bg-black/80 backdrop-blur-xl border border-white/20 dark:border-white/10 rounded-2xl shadow-2xl p-2;
   }
 }
 
@@ -140,4 +172,58 @@
   .scrollbar-luxury::-webkit-scrollbar-thumb:hover {
     background: hsl(var(--accent) / 0.5);
   }
+}
+
+/* mobile-fixes.css functionality */
+@layer utilities {
+  .hide-on-mobile {
+    @apply hidden md:table-cell lg:table-cell;
+  }
+
+  .show-on-mobile {
+    @apply table-cell md:hidden lg:hidden;
+  }
+
+  /* Force visibility for actions on touch devices */
+  @media (hover: none) {
+    .group-hover\:opacity-100 {
+      opacity: 1 !important;
+    }
+  }
+
+  /* Responsive font adjustments */
+  @media (max-width: 640px) {
+    .luxe-header {
+      @apply p-6 rounded-2xl mb-6;
+    }
+
+    h1 {
+      @apply text-2xl;
+    }
+
+    h2 {
+      @apply text-xl;
+    }
+
+    h3 {
+      @apply text-lg;
+    }
+
+    .table-container {
+      @apply -mx-4 px-4 overflow-x-auto;
+    }
+  }
+
+  /* Disable transitions for mobile to feel snappier if desired, 
+     but keeping them for now as they are subtle */
+}
+
+/* Utility to hide horizontal scrollbar but keep functionality */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

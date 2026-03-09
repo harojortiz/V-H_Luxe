@@ -1,10 +1,10 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useVentasStore } from "@/store/useVentasStore";
+import { useClientesStore } from "@/store/useClientesStore";
 import { X, Calendar as CalendarIcon } from "lucide-react";
 
 export function CustomerFilterBar() {
-    const { customerFilters, setCustomerFilters } = useVentasStore();
+    const { filters: customerFilters, setFilters: setCustomerFilters } = useClientesStore();
 
     const clearFilters = () => {
         setCustomerFilters({

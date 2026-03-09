@@ -57,8 +57,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             // Guardar solo el usuario en localStorage (los tokens están en cookies httpOnly)
             localStorage.setItem('user', JSON.stringify(response.user));
             toast.success(`¡Bienvenido, ${response.user.name}!`);
-        } catch (error: any) {
-            const message = error.response?.data?.error || 'Error al iniciar sesión';
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string } } };
+            const message = err.response?.data?.error || 'Error al iniciar sesión';
             toast.error(message);
             throw error;
         }
@@ -71,8 +72,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             // Guardar solo el usuario en localStorage (los tokens están en cookies httpOnly)
             localStorage.setItem('user', JSON.stringify(response.user));
             toast.success(`¡Cuenta creada! Tu usuario es: ${response.user.username}`);
-        } catch (error: any) {
-            const message = error.response?.data?.error || 'Error al registrar usuario';
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string } } };
+            const message = err.response?.data?.error || 'Error al registrar usuario';
             toast.error(message);
             throw error;
         }

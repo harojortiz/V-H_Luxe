@@ -1,5 +1,6 @@
 import apiClient from "@/lib/api";
 import { SaleFromApi } from "@/types";
+import JSZip from "jszip";
 
 export interface CreateSaleData {
     modeloId: string;
@@ -74,43 +75,54 @@ export const eliminarSale = async (id: string): Promise<void> => {
 }
 
 export const downloadInvoice = async (id: string): Promise<void> => {
-    const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+    const API_URL = import.meta.env.VITE_API_URL || '/api';
     const url = `${API_URL}/sales/${id}/invoice`;
+    // Abrir directamente — el Content-Disposition: attachment del backend
+    // le dice al navegador que debe descargar el archivo (no abrirlo)
+    window.open(url, '_blank');
+}
 
-    const response = await fetch(url, {
-        method: 'GET',
-        credentials: 'include', // Envía cookies httpOnly de autenticación
-    });
+export const downloadInvoicesZip = async (salesIds: string[], monthName: string): Promise<void> => {
+    const API_URL = import.meta.env.VITE_API_URL || '/api';
+    const zip = new JSZip();
 
-    if (!response.ok) {
-        // Intentar leer el error JSON del servidor
+    // Obtenemos todos los PDFs en paralelo o secuencial
+    // Haremos secuencial para no sobrecargar el servidor
+    for (const id of salesIds) {
         try {
-            const errorJson = await response.json();
-            throw new Error(errorJson.error || `Error ${response.status}`);
-        } catch {
-            throw new Error(`Error al descargar la factura (${response.status})`);
+            const response = await apiClient.get(`/sales/${id}/invoice`, { responseType: 'blob' });
+            // Add the blob to the zip
+            zip.file(`factura_${id}.pdf`, response.data);
+        } catch (error) {
+            console.error(`Error downloading invoice ${id}`, error);
         }
     }
 
-    // Verificar que sea un PDF
-    const contentType = response.headers.get('content-type') || '';
-    if (!contentType.includes('application/pdf') && !contentType.includes('application/octet-stream')) {
-        try {
-            const errorJson = await response.json();
-            throw new Error(errorJson.error || 'Respuesta inesperada del servidor');
-        } catch {
-            throw new Error('La respuesta del servidor no es un PDF válido');
-        }
-    }
+    // Generar el archivo zip
+    const content = await zip.generateAsync({ type: 'blob' });
 
-    // Descargar el blob y crear link de descarga
-    const blob = await response.blob();
-    const blobUrl = window.URL.createObjectURL(blob);
+    // Descargar el archivo
+    const url = URL.createObjectURL(content);
     const link = document.createElement('a');
-    link.href = blobUrl;
-    link.setAttribute('download', `factura-${id.slice(0, 8)}.pdf`);
+    link.href = url;
+    link.download = `Facturas_${monthName}.zip`;
     document.body.appendChild(link);
     link.click();
-    link.remove();
-    setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
+
+export const startBulkInvoices = async (clienteId: string): Promise<string> => {
+    const { data } = await apiClient.post('/sales/bulk-invoices', { clienteId });
+    return data.jobId;
+}
+
+export const getBulkJobStatus = async (jobId: string) => {
+    const { data } = await apiClient.get(`/sales/bulk-invoices/status/${jobId}`);
+    return data;
+}
+
+export const getServerBulkZipUrl = (filename: string) => {
+    const API_URL = import.meta.env.VITE_API_URL || '/api';
+    return `${API_URL}/sales/bulk-invoices/download/${filename}`;
 }

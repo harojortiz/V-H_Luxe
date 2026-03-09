@@ -58,9 +58,8 @@ export const uploadController = {
                 return res.status(400).json({ error: 'No se proporcionó ninguna imagen' });
             }
 
-            // Construir URL de la imagen
-            const baseUrl = `${req.protocol}://${req.get('host')}`;
-            const imageUrl = `${baseUrl}/uploads/${req.file.filename}`;
+            // Construir URL relativa de la imagen (más portable)
+            const imageUrl = `/uploads/${req.file.filename}`;
 
             res.status(201).json({
                 message: 'Imagen subida correctamente',

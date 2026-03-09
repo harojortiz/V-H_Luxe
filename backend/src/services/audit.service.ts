@@ -1,5 +1,6 @@
 import { Request } from 'express';
 import prisma from '../lib/prisma';
+import { getNextId } from '../lib/idGenerator';
 
 interface LogActionParams {
     userId?: string;
@@ -14,9 +15,11 @@ export const auditService = {
     logAction: async ({ userId, action, entity, entityId, details, req }: LogActionParams) => {
         try {
             const ipAddress = req?.ip || req?.socket?.remoteAddress || null;
+            const id = await getNextId('auditLog');
 
             await prisma.auditLog.create({
                 data: {
+                    id,
                     userId,
                     action,
                     entity,

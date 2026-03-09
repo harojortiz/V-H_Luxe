@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import prisma from '../lib/prisma';
 import { createProductSchema, updateProductSchema } from '../schemas/product.schema';
 import { parsePaginationParams, buildCursorPagination, createPaginatedResponse } from '../lib/pagination';
+import { getNextId } from '../lib/idGenerator';
 
 export const productsController = {
     // GET /products
@@ -124,8 +125,14 @@ export const productsController = {
         try {
             const validatedData = createProductSchema.parse(req.body);
 
+            // Generar ID consecutivo
+            const id = await getNextId('product');
+
             const product = await prisma.product.create({
-                data: validatedData,
+                data: {
+                    ...validatedData,
+                    id,
+                },
                 include: { category: true },
             });
 
@@ -141,7 +148,11 @@ export const productsController = {
                 return res.status(409).json({ error: 'La referencia ya existe' });
             }
 
-            res.status(500).json({ error: 'Error al crear producto' });
+            if (error.code === 'P2003') {
+                return res.status(400).json({ error: 'La categoría seleccionada no es válida' });
+            }
+
+            res.status(500).json({ error: 'Error al crear producto', message: error.message, stack: error.stack, details: error });
         }
     },
 

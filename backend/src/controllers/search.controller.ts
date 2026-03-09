@@ -23,6 +23,7 @@ export const searchController = {
                 prisma.product.findMany({
                     where: {
                         OR: [
+                            { id: { contains: searchQuery, mode: 'insensitive' } },
                             { nombre: { contains: searchQuery, mode: 'insensitive' } },
                             { ref: { contains: searchQuery, mode: 'insensitive' } }
                         ]
@@ -41,6 +42,7 @@ export const searchController = {
                 prisma.customer.findMany({
                     where: {
                         OR: [
+                            { customer_id: { contains: searchQuery, mode: 'insensitive' } },
                             { name: { contains: searchQuery, mode: 'insensitive' } },
                             { phone: { contains: searchQuery, mode: 'insensitive' } },
                             { documento: { contains: searchQuery, mode: 'insensitive' } }
@@ -59,6 +61,7 @@ export const searchController = {
                 prisma.sale.findMany({
                     where: {
                         OR: [
+                            { id: { contains: searchQuery, mode: 'insensitive' } },
                             { modelo: { contains: searchQuery, mode: 'insensitive' } },
                             { ref: { contains: searchQuery, mode: 'insensitive' } }
                         ]

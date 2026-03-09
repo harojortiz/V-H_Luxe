@@ -18,6 +18,9 @@ import paymentsRoutes from './routes/payments.routes';
 import uploadRoutes from './routes/upload.routes';
 import analyticsRoutes from './routes/analytics.routes';
 import searchRoutes from './routes/search.routes';
+import auditRoutes from './routes/audit.routes';
+import { salesController } from './controllers/sales.controller';
+import { validateUUID } from './middleware/validateUUID';
 import { errorHandler } from './middleware/errorHandler';
 import { authenticate } from './middleware/auth.middleware';
 import { apiLimiter } from './middleware/rateLimit';
@@ -36,16 +39,17 @@ app.use(helmet({
         directives: {
             defaultSrc: ["'self'"],
             scriptSrc: ["'self'"],
-            styleSrc: ["'self'", "'unsafe-inline'"], // unsafe-inline necesario para algunos frameworks CSS
-            imgSrc: ["'self'", "data:", "https:"],
-            connectSrc: ["'self'"],
+            styleSrc: ["'self'", "'unsafe-inline'"],
+            imgSrc: ["'self'", "data:", "https:", "http://localhost:8080", "http://0.0.0.0:8080", "http://localhost:3000", "http://127.0.0.1:3000"],
+            connectSrc: ["'self'", "http://localhost:8080", "http://0.0.0.0:8080", "http://localhost:3000", "http://127.0.0.1:3000"],
             fontSrc: ["'self'"],
             objectSrc: ["'none'"],
             mediaSrc: ["'self'"],
             frameSrc: ["'none'"],
         },
     },
-    crossOriginEmbedderPolicy: false, // Desactivar si causa problemas con recursos externos
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: "cross-origin" },
 }));
 
 app.use(cors({
@@ -58,6 +62,10 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser()); // Middleware para parsear cookies
 
 // Request logging middleware
+app.use((req, res, next) => {
+    console.log(`[${new Date().toISOString()}] ${req.method} ${req.url} from ${req.ip}`);
+    next();
+});
 app.use(requestLogger);
 
 // Health check
@@ -82,6 +90,9 @@ app.use('/api/auth', authRoutes);
 // Mantener compatibilidad con /auth antiguo temporalmente si es necesario
 app.use('/auth', authRoutes);
 
+// Ruta pública de descarga de facturas
+app.get('/api/sales/:id/invoice', salesController.getInvoice);
+
 // 3. Rutas protegidas (API)
 app.use('/api/users', authenticate, usersRoutes);
 app.use('/api/customers', authenticate, customersRoutes);
@@ -92,6 +103,7 @@ app.use('/api/payments', authenticate, paymentsRoutes);
 app.use('/api/upload', authenticate, uploadRoutes);
 app.use('/api/analytics', authenticate, analyticsRoutes);
 app.use('/api/search', authenticate, searchRoutes);
+app.use('/api/audit', authenticate, auditRoutes);
 
 // Error handler (debe ir al final)
 // Sentry capturará errores automáticamente desde lib/sentry.ts
@@ -103,8 +115,8 @@ app.use((req, res) => {
 });
 
 // Iniciar servidor
-app.listen(PORT, () => {
-    logger.info(`🚀 Servidor corriendo en http://localhost:${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+    logger.info(`🚀 Servidor corriendo en http://0.0.0.0:${PORT}`);
     logger.info(`📊 Ambiente: ${process.env.NODE_ENV || 'development'}`);
 });
 

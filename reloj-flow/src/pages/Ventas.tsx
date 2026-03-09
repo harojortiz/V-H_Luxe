@@ -1,18 +1,21 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useVentasStore } from "@/store/useVentasStore";
+import { useClientesStore } from "@/store/useClientesStore";
+import { useProductosStore } from "@/store/useProductosStore";
 import { formatCOP, formatDate } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Pencil, Trash2, X, Filter, DollarSign, Loader2, FileDown, FileSpreadsheet, FileText, LayoutGrid, ChevronRight, Receipt } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, X, Filter, DollarSign, Loader2, FileDown, FileSpreadsheet, FileText, LayoutGrid, ChevronRight, Receipt, User, TrendingUp } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import VentaDialog from "@/components/VentaDialog";
 import PaymentsDialog from "@/components/PaymentsDialog";
 import { SaleFilterBar } from "@/components/SaleFilterBar";
 import { TableSkeleton } from "@/components/skeletons";
 import { useSearchParams } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import { exportVentasToPDF, exportVentasToExcel } from "@/services/exportService";
-import { downloadInvoice } from "@/services/salesService";
+import { downloadInvoice, downloadInvoicesZip } from "@/services/salesService";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,20 +28,24 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { Venta } from "@/types";
 
 export default function Ventas() {
   const {
     ventas,
     eliminarVenta,
-    obtenerCliente,
     obtenerVentas,
     cargarMasVentas,
     hasMore,
     isLoading,
-    categorias,
     salesFilters,
     setSalesFilters
   } = useVentasStore();
+
+  const { obtenerCliente } = useClientesStore();
+  const { categorias } = useProductosStore();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
 
   const [searchParams, setSearchParams] = useSearchParams();
   const [ventaDialogOpen, setVentaDialogOpen] = useState(false);
@@ -46,7 +53,7 @@ export default function Ventas() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [ventaAEliminar, setVentaAEliminar] = useState<string | null>(null);
   const [paymentsDialogOpen, setPaymentsDialogOpen] = useState(false);
-  const [selectedSale, setSelectedSale] = useState<any | null>(null);
+  const [selectedSale, setSelectedSale] = useState<Venta | null>(null);
   const [downloadingInvoice, setDownloadingInvoice] = useState<string | null>(null);
 
   // Observer for infinite scroll
@@ -66,11 +73,12 @@ export default function Ventas() {
 
   useEffect(() => {
     obtenerVentas(true);
-  }, []);
+  }, [obtenerVentas]);
 
   useEffect(() => {
     const filtro = searchParams.get('filtro');
     const categoria = searchParams.get('categoria');
+    const clienteId = searchParams.get('clienteId');
 
     if (filtro === 'deuda') {
       setSalesFilters({ estado: 'DEUDA' });
@@ -85,6 +93,10 @@ export default function Ventas() {
       setSalesFilters({ categoriaId: categoria });
     }
 
+    if (clienteId) {
+      setSalesFilters({ clienteId: clienteId });
+    }
+
     if (searchParams.get('action') === 'new') {
       handleNuevaVenta();
       const newParams = new URLSearchParams(searchParams);
@@ -92,10 +104,10 @@ export default function Ventas() {
       setSearchParams(newParams, { replace: true });
     }
 
-    if (filtro || categoria) {
+    if (filtro || categoria || clienteId) {
       setSearchParams({});
     }
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, setSalesFilters]);
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSalesFilters({ search: e.target.value });
@@ -136,16 +148,53 @@ export default function Ventas() {
     }
   };
 
+  const handleDownloadZip = async () => {
+    if (ventas.length === 0) {
+      toast.warning("No hay facturas para exportar en la vista actual.");
+      return;
+    }
+    setDownloadingInvoice("zip");
+    try {
+      const ids = ventas.map(v => v.id);
+      const dateName = new Date().toLocaleString('es-CO', { month: 'long', year: 'numeric' });
+      await downloadInvoicesZip(ids, dateName);
+      toast.success(`Archivo ZIP con ${ventas.length} facturas descargado.`);
+    } catch (error) {
+      toast.error("Error al comprimir las facturas.");
+    } finally {
+      setDownloadingInvoice(null);
+    }
+  };
+
   const getEstadoBadge = (estado: string) => {
     switch (estado) {
       case 'PAGADA':
-        return <span className="badge-excellent">Pagada</span>;
+        return (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-500/10 border border-green-500/20 text-green-500">
+            <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+            <span className="text-[10px] font-black uppercase tracking-widest">Pagada</span>
+          </div>
+        );
       case 'PARCIAL':
-        return <span className="badge-good">Parcial</span>;
+        return (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent">
+            <div className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+            <span className="text-[10px] font-black uppercase tracking-widest">Parcial</span>
+          </div>
+        );
       case 'DEUDA':
-        return <span className="badge-warning">Deuda</span>;
+        return (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-destructive/10 border border-destructive/20 text-destructive">
+            <div className="w-1.5 h-1.5 rounded-full bg-destructive animate-pulse" />
+            <span className="text-[10px] font-black uppercase tracking-widest">Deuda</span>
+          </div>
+        );
       default:
-        return <span className="badge-cancel">Cancelada</span>;
+        return (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-muted/20 border border-muted/30 text-muted-foreground">
+            <span className="text-[10px] font-black uppercase tracking-widest">Cancelada</span>
+          </div>
+        );
     }
   };
 
@@ -167,6 +216,17 @@ export default function Ventas() {
             </div>
           </div>
           <div className="flex gap-3">
+            {isAdmin && (
+              <Button
+                variant="ghost"
+                onClick={handleDownloadZip}
+                disabled={downloadingInvoice === 'zip'}
+                className="h-11 px-4 rounded-xl border border-white/20 bg-accent/20 text-accent hover:bg-accent hover:text-white font-bold backdrop-blur-sm transition-all shadow-lg"
+              >
+                {downloadingInvoice === 'zip' ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileDown className="w-4 h-4 mr-2" />}
+                ZIP
+              </Button>
+            )}
             <Button
               variant="ghost"
               onClick={() => exportVentasToPDF(ventas, (id) => obtenerCliente(id)?.name || '-')}
@@ -191,20 +251,23 @@ export default function Ventas() {
         <div className="absolute bottom-0 left-1/3 w-32 h-32 bg-white/5 rounded-full blur-2xl" />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
         {/* Main Sales Table Area */}
-        <div className="lg:col-span-2 space-y-6">
-          <Card className="luxe-card border-none">
+        <div className="lg:col-span-3 space-y-6">
+          <Card className="luxe-card border-none bg-white/40 dark:bg-black/20 backdrop-blur-2xl p-6">
             <div className="flex flex-col md:flex-row items-center justify-between mb-8 gap-4">
-              <h3 className="text-lg font-bold">Ventas Recientes</h3>
+              <div className="flex items-center gap-3">
+                <div className="w-1.5 h-6 bg-accent rounded-full shadow-[0_0_10px_rgba(var(--accent-rgb),0.5)]" />
+                <h3 className="text-xl font-black text-foreground">Registro de Movimientos</h3>
+              </div>
               <div className="flex items-center gap-3 w-full md:w-auto">
-                <div className="relative flex-1 md:w-64">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <div className="relative flex-1 md:w-80 group">
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-accent transition-colors" />
                   <Input
-                    placeholder="Buscar ventas..."
+                    placeholder="Buscar ventas, modelos o clientes..."
                     value={salesFilters.search || ''}
                     onChange={handleSearchChange}
-                    className="pl-10 h-10 bg-muted/50 border-none rounded-xl focus-visible:ring-accent/20 font-medium"
+                    className="pl-12 h-12 bg-black/5 dark:bg-white/5 border-none rounded-2xl focus-visible:ring-accent/20 font-bold transition-all"
                   />
                 </div>
               </div>
@@ -213,49 +276,58 @@ export default function Ventas() {
             {isLoading && ventas.length === 0 ? (
               <TableSkeleton rows={8} />
             ) : (
-              <div className="overflow-x-auto -mx-6">
-                <table className="w-full">
+              <div className="overflow-x-auto">
+                <table className="w-full border-separate border-spacing-y-3">
                   <thead>
-                    <tr className="border-b border-border/50 bg-muted/30">
-                      <th className="px-6 py-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">REF</th>
-                      <th className="px-6 py-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">Modelo / Cliente</th>
-                      <th className="px-6 py-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Total</th>
-                      <th className="px-6 py-4 text-center text-xs font-bold text-muted-foreground uppercase tracking-wider">Estado</th>
-                      <th className="px-6 py-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Acciones</th>
+                    <tr className="text-muted-foreground">
+                      <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-[0.2em] opacity-40 hide-on-mobile">ID / Ref</th>
+                      <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-[0.2em] opacity-40">Detalle de Operación</th>
+                      <th className="px-6 py-4 text-right text-[10px] font-black uppercase tracking-[0.2em] opacity-40">Monto Total</th>
+                      <th className="px-6 py-4 text-center text-[10px] font-black uppercase tracking-[0.2em] opacity-40 hide-on-mobile">Estado</th>
+                      <th className="px-6 py-4 text-right text-[10px] font-black uppercase tracking-[0.2em] opacity-40">Gestión</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border/50">
+                  <tbody>
                     {ventas.map((venta, index) => {
                       const isLastElement = index === ventas.length - 1;
                       return (
                         <tr
                           key={venta.id}
                           ref={isLastElement ? lastElementRef : null}
-                          className="hover:bg-secondary/20 transition-colors group"
+                          className="group relative transition-all duration-500 hover:translate-x-1"
                         >
-                          <td className="px-6 py-5">
-                            <span className="text-sm font-bold text-primary dark:text-slate-100">{venta.ref || venta.product?.ref}</span>
+                          <td className="px-6 py-5 bg-white/30 dark:bg-white/5 first:rounded-l-[1.5rem] last:rounded-r-[1.5rem] border-y border-l border-white/10 hide-on-mobile">
+                            <span className="text-xs font-black text-accent/70 font-mono tracking-tighter">#{venta.id.slice(-6).toUpperCase()}</span>
                           </td>
-                          <td className="px-6 py-5">
+                          <td className="px-6 py-5 bg-white/30 dark:bg-white/5 border-y border-white/10">
                             <div className="flex flex-col">
-                              <span className="text-sm font-bold text-primary/80 dark:text-slate-200">{venta.modelo || venta.product?.nombre}</span>
-                              <span className="text-[10px] text-muted-foreground font-medium uppercase">{venta.customer?.name}</span>
+                              <span className="text-sm font-black text-foreground group-hover:text-accent transition-colors">
+                                {venta.modelo || venta.product?.nombre}
+                              </span>
+                              <div className="flex items-center gap-2 mt-1">
+                                <User className="w-3 h-3 text-muted-foreground/40" />
+                                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">{venta.customer?.name}</span>
+                              </div>
+                              <div className="show-on-mobile mt-2">
+                                {getEstadoBadge(venta.estado)}
+                              </div>
                             </div>
                           </td>
-                          <td className="px-6 py-5 text-right text-sm font-bold text-primary dark:text-white">
-                            {formatCOP(venta.total)}
+                          <td className="px-6 py-5 bg-white/30 dark:bg-white/5 border-y border-white/10 text-right">
+                            <span className="text-base font-black text-foreground">
+                              {formatCOP(venta.total)}
+                            </span>
                           </td>
-                          <td className="px-6 py-5 text-center">
+                          <td className="px-6 py-5 bg-white/30 dark:bg-white/5 border-y border-white/10 text-center hide-on-mobile">
                             {getEstadoBadge(venta.estado)}
                           </td>
-                          <td className="px-6 py-5">
-                            <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <td className="px-6 py-5 bg-white/30 dark:bg-white/5 last:rounded-r-[1.5rem] border-y border-r border-white/10 text-right">
+                            <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-all duration-300">
                               <Button
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => handleDownloadInvoice(venta.id)}
-                                className="h-8 w-8 rounded-lg text-muted-foreground hover:text-accent"
-                                title="Descargar Factura PDF"
+                                className="h-9 w-9 rounded-xl text-muted-foreground hover:bg-accent/10 hover:text-accent"
                                 disabled={downloadingInvoice === venta.id}
                               >
                                 {downloadingInvoice === venta.id
@@ -266,18 +338,20 @@ export default function Ventas() {
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => handleEditarVenta(venta.id)}
-                                className="h-8 w-8 rounded-lg text-muted-foreground hover:text-primary"
+                                className="h-9 w-9 rounded-xl text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 hover:text-foreground"
                               >
                                 <Pencil className="w-4 h-4" />
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleEliminarClick(venta.id)}
-                                className="h-8 w-8 rounded-lg text-muted-foreground hover:text-red-600"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </Button>
+                              {isAdmin && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleEliminarClick(venta.id)}
+                                  className="h-9 w-9 rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -290,44 +364,61 @@ export default function Ventas() {
           </Card>
         </div>
 
-        {/* Sidebar Summary Area (Similar to Recommended Items / New Order in image) */}
+        {/* Sidebar Summary Area */}
         <div className="space-y-6">
-          <Card className="luxe-card luxe-gradient text-white overflow-hidden relative border-none">
+          <Card className="luxe-card bg-gradient-to-br from-[#121212] to-[#252525] text-white overflow-hidden relative border-none p-8 flex flex-col justify-between h-64 shadow-2xl">
             <div className="relative z-10">
-              <h3 className="text-lg font-bold mb-6">Vista Rápida</h3>
+              <div className="flex items-center gap-2 mb-8 opacity-40">
+                <TrendingUp className="w-3.5 h-3.5" />
+                <span className="text-[10px] font-black uppercase tracking-[0.3em]">Quick Performance</span>
+              </div>
               <div className="space-y-6">
                 <div>
-                  <p className="text-[10px] opacity-60 font-bold uppercase tracking-widest mb-1">Total en Ventas</p>
-                  <p className="text-3xl font-black">{formatCOP(ventas.reduce((acc, v) => acc + v.total, 0))}</p>
-                </div>
-                <div className="flex gap-4">
-                  <div className="flex-1">
-                    <p className="text-[10px] opacity-60 font-bold uppercase tracking-widest mb-1">Pendiente de Cobro</p>
-                    <p className="text-xl font-bold text-accent">{formatCOP(ventas.reduce((acc, v) => acc + v.deuda, 0))}</p>
-                  </div>
+                  <p className="text-[10px] opacity-40 font-black uppercase tracking-widest mb-2">Ingresos Consolidados</p>
+                  <p className="text-3xl font-black tracking-tighter">{formatCOP(ventas.reduce((acc, v) => acc + v.total, 0))}</p>
                 </div>
               </div>
             </div>
-            {/* Abstract Background Element */}
-            <div className="absolute -right-8 -bottom-8 w-32 h-32 bg-white/5 rounded-full blur-3xl opacity-50" />
+
+            <div className="relative z-10 pt-4 border-t border-white/5">
+              <p className="text-[9px] opacity-40 font-black uppercase tracking-widest mb-1">Cuentas por Cobrar</p>
+              <div className="flex items-center justify-between">
+                <span className="text-xl font-black text-accent">{formatCOP(ventas.reduce((acc, v) => acc + v.deuda, 0))}</span>
+                <div className="w-8 h-8 rounded-full bg-accent/20 flex items-center justify-center">
+                  <DollarSign className="w-4 h-4 text-accent" />
+                </div>
+              </div>
+            </div>
+
+            {/* Abstract Design Elements */}
+            <div className="absolute top-0 right-0 w-32 h-32 bg-accent/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
+            <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/5 rounded-full blur-2xl" />
           </Card>
 
-          <Card className="luxe-card border-none">
-            <h3 className="text-lg font-bold mb-6">Categorías</h3>
+          <Card className="luxe-card border-none bg-white/40 dark:bg-black/20 backdrop-blur-2xl p-6">
+            <div className="flex items-center gap-3 mb-6">
+              <Filter className="w-4 h-4 text-accent" />
+              <h3 className="text-sm font-black uppercase tracking-widest text-foreground">Filtros Avanzados</h3>
+            </div>
             <div className="space-y-2">
               {categorias.map((cat) => (
                 <button
                   key={cat.id}
                   onClick={() => setSalesFilters({ categoriaId: salesFilters.categoriaId === cat.id ? undefined : cat.id })}
                   className={cn(
-                    "w-full flex items-center justify-between p-3 rounded-xl transition-all font-bold text-xs uppercase tracking-wider",
+                    "w-full flex items-center justify-between p-4 rounded-2xl transition-all duration-300 group/cat",
                     salesFilters.categoriaId === cat.id
-                      ? "bg-accent text-white"
-                      : "bg-muted/50 text-muted-foreground hover:bg-muted"
+                      ? "bg-accent shadow-xl shadow-accent/30 text-white"
+                      : "bg-black/5 dark:bg-white/5 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10 hover:translate-x-1"
                   )}
                 >
-                  <span>{cat.nombre}</span>
-                  <ChevronRight className={cn("w-4 h-4 opacity-50", salesFilters.categoriaId === cat.id && "opacity-100")} />
+                  <span className="text-[10px] font-black uppercase tracking-widest">{cat.nombre}</span>
+                  <div className={cn(
+                    "w-6 h-6 rounded-full flex items-center justify-center transition-all",
+                    salesFilters.categoriaId === cat.id ? "bg-white/20" : "bg-black/5 dark:bg-white/5 group-hover/cat:bg-accent/20"
+                  )}>
+                    <ChevronRight className={cn("w-3 h-3 transition-colors", salesFilters.categoriaId === cat.id ? "text-white" : "text-muted-foreground group-hover/cat:text-accent")} />
+                  </div>
                 </button>
               ))}
             </div>

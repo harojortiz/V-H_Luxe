@@ -17,7 +17,7 @@ const COLORS = ['#d4a574', '#8b7355', '#c9b896', '#a08d6c', '#e0c9a6', '#6b5a3c'
 export function CategoryChart({ data }: CategoryChartProps) {
     const navigate = useNavigate();
 
-    const handlePieClick = (entry: any) => {
+    const handlePieClick = (entry: { name: string; value: number; quantity: number; id?: string }) => {
         if (entry.name) {
             // Buscamos si tenemos el ID o navegamos por nombre si el sistema lo soporta
             // Por ahora, navegamos a productos con el nombre como parámetro de búsqueda 
@@ -28,7 +28,7 @@ export function CategoryChart({ data }: CategoryChartProps) {
 
     return (
         <Card className="luxe-card border-none overflow-hidden">
-            <CardHeader className="p-6 border-b border-border/50 bg-muted/30">
+            <CardHeader className="p-6 border-b border-white/10 bg-white/5 dark:bg-black/20">
                 <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center">
                         <Gem className="w-5 h-5 text-accent" />
@@ -46,9 +46,9 @@ export function CategoryChart({ data }: CategoryChartProps) {
                                     data={data}
                                     cx="50%"
                                     cy="50%"
-                                    innerRadius={60}
+                                    innerRadius={70}
                                     outerRadius={100}
-                                    paddingAngle={5}
+                                    paddingAngle={8}
                                     dataKey="value"
                                     onClick={handlePieClick}
                                     className="cursor-pointer"
@@ -65,15 +65,16 @@ export function CategoryChart({ data }: CategoryChartProps) {
                                 <Tooltip
                                     formatter={(value: number) => [`$${value.toLocaleString()}`, 'Total Ventas']}
                                     contentStyle={{
-                                        backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                                        border: 'none',
-                                        borderRadius: '12px',
-                                        boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
+                                        backgroundColor: 'rgba(255, 255, 255, 0.8)',
+                                        backdropFilter: 'blur(12px)',
+                                        border: '1px solid rgba(255, 255, 255, 0.2)',
+                                        borderRadius: '16px',
+                                        boxShadow: '0 20px 40px -10px rgba(0, 0, 0, 0.1)',
                                         padding: '12px'
                                     }}
                                     itemStyle={{
                                         color: '#1a1a1a',
-                                        fontWeight: 'bold',
+                                        fontWeight: 'black',
                                         fontSize: '12px'
                                     }}
                                 />
@@ -83,10 +84,10 @@ export function CategoryChart({ data }: CategoryChartProps) {
                                     iconType="circle"
                                     wrapperStyle={{
                                         paddingTop: '20px',
-                                        fontSize: '11px',
+                                        fontSize: '10px',
                                         fontWeight: 'bold',
                                         textTransform: 'uppercase',
-                                        letterSpacing: '0.05em'
+                                        letterSpacing: '0.1em'
                                     }}
                                 />
                             </PieChart>
@@ -97,18 +98,18 @@ export function CategoryChart({ data }: CategoryChartProps) {
                                 <div
                                     key={`${item.name}-${index}`}
                                     onClick={() => handlePieClick(item)}
-                                    className="flex items-center justify-between p-3 rounded-xl bg-secondary/20 hover:bg-secondary/40 cursor-pointer transition-colors border border-transparent hover:border-accent/10 group"
+                                    className="flex items-center justify-between p-3 rounded-2xl bg-white/5 dark:bg-black/20 hover:bg-accent/10 cursor-pointer transition-all duration-300 border border-white/10 group"
                                 >
                                     <div className="flex items-center gap-2">
                                         <div
-                                            className="w-2 h-2 rounded-full"
+                                            className="w-2.5 h-2.5 rounded-full shadow-sm"
                                             style={{ backgroundColor: COLORS[index % COLORS.length] }}
                                         />
-                                        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground group-hover:text-primary transition-colors">
+                                        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground group-hover:text-accent transition-colors">
                                             {item.name}
                                         </span>
                                     </div>
-                                    <span className="text-xs font-black text-accent">
+                                    <span className="text-[10px] font-black text-accent bg-accent/5 px-2 py-1 rounded-lg border border-accent/10">
                                         {item.quantity} ud.
                                     </span>
                                 </div>

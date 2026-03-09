@@ -31,28 +31,28 @@ export function DashboardCard({
     color = 'blue'
 }: DashboardCardProps) {
     return (
-        <div className="bg-white rounded-xl border border-border/50 shadow-sm p-6 hover:shadow-md transition-all duration-300 group">
-            <div className="flex items-start justify-between mb-4">
+        <div className="luxe-card border-none group hover:translate-y-[-4px] transition-all duration-500">
+            <div className="flex items-start justify-between">
                 <div className="space-y-1">
-                    <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{title}</h3>
-                    <p className="text-2xl font-bold tracking-tight text-primary">{value}</p>
+                    <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground/80">{title}</h3>
+                    <p className="text-2xl font-black tracking-tight text-primary dark:text-white">{value}</p>
                 </div>
-                <div className="p-2.5 rounded-lg bg-secondary/50 text-accent group-hover:scale-110 transition-transform">
+                <div className="p-3 rounded-2xl bg-accent/10 text-accent group-hover:bg-accent group-hover:text-white transition-all duration-300 shadow-sm shadow-accent/5">
                     <Icon className="w-5 h-5" />
                 </div>
             </div>
 
-            <div className="flex items-center justify-between mt-2 pt-4 border-t border-border/30">
+            <div className="flex items-center justify-between mt-6 pt-4 border-t border-white/10 dark:border-white/5">
                 {subtitle && (
-                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{subtitle}</p>
+                    <p className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-widest">{subtitle}</p>
                 )}
 
                 {trend && (
                     <div className="flex items-center gap-1.5">
-                        <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${trend.isPositive
-                            ? 'bg-success/10 text-success'
+                        <span className={`text-[10px] font-black px-2 py-1 rounded-lg ${trend.isPositive
+                            ? 'bg-green-500/10 text-green-600'
                             : 'bg-destructive/10 text-destructive'
-                            }`}>
+                            } border border-white/5`}>
                             {trend.isPositive ? '+' : '-'}{Math.abs(trend.value)}%
                         </span>
                     </div>

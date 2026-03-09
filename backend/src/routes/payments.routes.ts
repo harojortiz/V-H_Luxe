@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { paymentsController } from '../controllers/payments.controller';
-import { authenticate } from '../middleware/auth.middleware';
+import { authenticate, requireAdmin } from '../middleware/auth.middleware';
 
 const router = Router();
 
@@ -17,6 +17,6 @@ router.post('/', paymentsController.create);
 router.put('/:id', paymentsController.update);
 
 // DELETE /payments/:id - Eliminar pago
-router.delete('/:id', paymentsController.delete);
+router.delete('/:id', requireAdmin, paymentsController.delete);
 
 export default router;

@@ -21,14 +21,14 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
-import { useVentasStore } from "@/store/useVentasStore";
+import { useProductosStore } from "@/store/useProductosStore";
 import { Modelo } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { Upload, X, DollarSign, Tag, Package, Pencil, Sparkles, Watch, Gem, Loader2, Image as ImageIcon, ChevronRight } from "lucide-react";
 import { formatCOP } from "@/lib/formatters";
 import { validateImageFile } from "@/lib/imageOptimizer";
 import { uploadService } from "@/services/uploadService";
-import { cn } from "@/lib/utils";
+import { cn, getImageUrl } from "@/lib/utils";
 
 
 const modeloSchema = z.object({
@@ -55,7 +55,7 @@ export default function ModeloDialog({
   onOpenChange,
   modelo,
 }: ModeloDialogProps) {
-  const { agregarModelo, actualizarModelo, categorias } = useVentasStore();
+  const { agregarModelo, actualizarModelo, categorias } = useProductosStore();
   const { toast } = useToast();
   const [previewImage, setPreviewImage] = useState<string>("");
   const [costoCalculado, setCostoCalculado] = useState({ iva: 0, total: 0 });
@@ -71,7 +71,7 @@ export default function ModeloDialog({
       nombre: "",
       costoBase: 0,
       precioSugerido: 0,
-      categoriaId: "relojes",
+      categoriaId: categorias[0]?.id || "",
       imagen: "",
       stock: 0,
       stockMinimo: 5,
@@ -101,14 +101,14 @@ export default function ModeloDialog({
         nombre: "",
         costoBase: 0,
         precioSugerido: 0,
-        categoriaId: "relojes",
+        categoriaId: categorias[0]?.id || "",
         imagen: "",
         stock: 0,
         stockMinimo: 5,
       });
       setPreviewImage("");
     }
-  }, [modelo, form]);
+  }, [modelo, form, categorias]);
 
   useEffect(() => {
     const base = Number(costoBase) || 0;
@@ -201,11 +201,12 @@ export default function ModeloDialog({
         title: "Imagen subida",
         description: "La imagen se ha guardado correctamente.",
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Error uploading image:", error);
+      const axiosError = error as { response?: { data?: { error?: string } } };
       toast({
         title: "Error al subir imagen",
-        description: error.response?.data?.error || "No se pudo subir la imagen. Intente de nuevo.",
+        description: axiosError.response?.data?.error || "No se pudo subir la imagen. Intente de nuevo.",
         variant: "destructive",
       });
     } finally {
@@ -289,7 +290,7 @@ export default function ModeloDialog({
                   {previewImage ? (
                     <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-white shadow-inner">
                       <img
-                        src={previewImage}
+                        src={getImageUrl(previewImage)}
                         alt="Preview"
                         className="w-full h-full object-contain transition-transform duration-700 group-hover:scale-110"
                       />

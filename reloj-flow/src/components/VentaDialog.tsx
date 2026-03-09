@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useVentasStore } from "@/store/useVentasStore";
+import { useClientesStore } from "@/store/useClientesStore";
+import { useProductosStore } from "@/store/useProductosStore";
 import { ventaSchema, VentaFormData } from "@/lib/validations";
 import { calcularVentaDesdeTotal } from "@/lib/calculators";
 import { formatCOP } from "@/lib/formatters";
@@ -44,7 +46,9 @@ interface VentaDialogProps {
 }
 
 export default function VentaDialog({ open, onOpenChange, ventaId }: VentaDialogProps) {
-  const { ventas, clientes, categorias, modelos, agregarVenta, actualizarVenta } = useVentasStore();
+  const { ventas, agregarVenta, actualizarVenta } = useVentasStore();
+  const { clientes } = useClientesStore();
+  const { categorias, modelos } = useProductosStore();
   const [totalInput, setTotalInput] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -98,7 +102,7 @@ export default function VentaDialog({ open, onOpenChange, ventaId }: VentaDialog
         setTotalInput(0);
       }
     }
-  }, [open, ventaId, reset]); // Dependencias estables: open y ventaId (no el objeto venta completo)
+  }, [open, venta, reset]); // Dependencias estables: open y venta (no el objeto ventaId completo)
 
   // Efecto separado para cálculos dinámicos al cambiar el Total
   const calculos = calcularVentaDesdeTotal(totalInput, 0, 0);

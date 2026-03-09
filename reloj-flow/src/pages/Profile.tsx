@@ -34,8 +34,9 @@ export default function Profile() {
             toast.success('Perfil actualizado correctamente');
             // Recargar para ver cambios reflejados en el header si es necesario
             window.location.reload();
-        } catch (error: any) {
-            const message = error.response?.data?.error || 'Error al actualizar perfil';
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string } } };
+            const message = err.response?.data?.error || 'Error al actualizar perfil';
             toast.error(message);
         } finally {
             setIsLoadingProfile(false);
@@ -60,8 +61,9 @@ export default function Profile() {
             setCurrentPassword('');
             setNewPassword('');
             setConfirmNewPassword('');
-        } catch (error: any) {
-            const message = error.response?.data?.error || 'Error al cambiar contraseña';
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string } } };
+            const message = err.response?.data?.error || 'Error al cambiar contraseña';
             toast.error(message);
         } finally {
             setIsLoadingPassword(false);

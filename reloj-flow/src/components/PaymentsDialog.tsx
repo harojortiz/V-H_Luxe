@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { formatCOP, formatDate } from "@/lib/formatters";
 import { toast } from "sonner";
 import { Trash2, Plus, DollarSign } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import {
     AlertDialog,
@@ -39,6 +40,8 @@ export default function PaymentsDialog({
     saleDeuda,
     onPaymentCreated,
 }: PaymentsDialogProps) {
+    const { user } = useAuth();
+    const isAdmin = user?.role === 'ADMIN';
     const [payments, setPayments] = useState<Payment[]>([]);
     const [loading, setLoading] = useState(false);
     const [showForm, setShowForm] = useState(false);
@@ -52,13 +55,7 @@ export default function PaymentsDialog({
         notas: '',
     });
 
-    useEffect(() => {
-        if (open) {
-            loadPayments();
-        }
-    }, [open, saleId]);
-
-    const loadPayments = async () => {
+    const loadPayments = useCallback(async () => {
         try {
             setLoading(true);
             const data = await paymentsService.getPaymentsBySale(saleId);
@@ -69,7 +66,13 @@ export default function PaymentsDialog({
         } finally {
             setLoading(false);
         }
-    };
+    }, [saleId]);
+
+    useEffect(() => {
+        if (open) {
+            loadPayments();
+        }
+    }, [open, loadPayments]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -97,14 +100,15 @@ export default function PaymentsDialog({
             });
             await loadPayments();
             onPaymentCreated?.();
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Error al crear pago:', error);
-            const errorMessage = error.response?.data?.error || error.response?.data?.message || 'Error al registrar el pago';
+            const err = error as { response?: { data?: { error?: string, message?: string, details?: unknown } } };
+            const errorMessage = err.response?.data?.error || err.response?.data?.message || 'Error al registrar el pago';
             toast.error(errorMessage);
 
             // Logear detalles adicionales si estan disponibles
-            if (error.response?.data?.details) {
-                console.error("Detalles del error:", error.response.data.details);
+            if (err.response?.data?.details) {
+                console.error("Detalles del error:", err.response.data.details);
             }
         } finally {
             setLoading(false);
@@ -203,7 +207,7 @@ export default function PaymentsDialog({
                                                         !formData.metodo && "text-muted-foreground"
                                                     )}
                                                     value={formData.metodo}
-                                                    onChange={(e: any) => setFormData({ ...formData, metodo: e.target.value })}
+                                                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFormData({ ...formData, metodo: e.target.value as CreatePaymentData['metodo'] })}
                                                 >
                                                     <option value="Efectivo">Efectivo</option>
                                                     <option value="Transferencia">Transferencia</option>
@@ -278,16 +282,18 @@ export default function PaymentsDialog({
                                                         </div>
                                                     )}
                                                 </div>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() => {
-                                                        setPaymentToDelete(payment.id);
-                                                        setDeleteDialogOpen(true);
-                                                    }}
-                                                >
-                                                    <Trash2 className="w-4 h-4 text-destructive" />
-                                                </Button>
+                                                {isAdmin && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        onClick={() => {
+                                                            setPaymentToDelete(payment.id);
+                                                            setDeleteDialogOpen(true);
+                                                        }}
+                                                    >
+                                                        <Trash2 className="w-4 h-4 text-destructive" />
+                                                    </Button>
+                                                )}
                                             </div>
                                         </Card>
                                     ))}

@@ -3,8 +3,10 @@ import prisma from '../lib/prisma';
 import { createSaleSchema, updateSaleSchema } from '../schemas/sale.schema';
 import { invoiceService } from '../services/invoice.service';
 import { parsePaginationParams, buildCursorPagination, createPaginatedResponse } from '../lib/pagination';
+import { bulkInvoiceQueue } from '../services/bulk-invoice.service';
 import path from 'path';
 import fs from 'fs';
+import { getNextId } from '../lib/idGenerator';
 
 export const salesController = {
     // GET /sales
@@ -129,9 +131,11 @@ export const salesController = {
                 console.log('Stock disponible, procediendo a crear venta...');
 
                 // 2. Crear la venta
+                const id = await getNextId('sale');
                 const newSale = await tx.sale.create({
                     data: {
                         ...validatedData,
+                        id,
                         fecha: validatedData.fecha ? new Date(validatedData.fecha) : new Date(),
                     },
                     include: {
@@ -289,11 +293,17 @@ export const salesController = {
                 return res.status(404).json({ error: 'Venta no encontrada' });
             }
 
+            // Nombre legible para el archivo descargado: ref_venta-nombre_cliente
+            const safeName = (str: string) => str.replace(/[^a-z0-9]/gi, '_').replace(/__+/g, '_').trim();
+            const ref = sale.ref || id.slice(0, 8).toUpperCase();
+            const cliente = safeName(sale.customer.name);
+            const invoiceFilename = `factura_${ref}_${cliente}.pdf`;
+
             // Si ya existe la factura en disco, servirla directamente
             if (sale.invoiceUrl) {
                 const filePath = path.join(__dirname, '../../uploads', sale.invoiceUrl);
                 if (fs.existsSync(filePath)) {
-                    return res.download(filePath, `factura-${id.slice(0, 8)}.pdf`);
+                    return res.download(filePath, invoiceFilename);
                 }
             }
 
@@ -325,11 +335,69 @@ export const salesController = {
             });
 
             const newFilePath = path.join(__dirname, '../../uploads', invoicePath);
-            return res.download(newFilePath, `factura-${id.slice(0, 8)}.pdf`);
+            return res.download(newFilePath, invoiceFilename);
 
         } catch (error) {
             console.error('Error al descargar factura:', error);
             res.status(500).json({ error: 'Error al generar o descargar la factura' });
+        }
+    },
+
+    // POST /sales/bulk-invoices
+    handleBulkInvoices: async (req: Request, res: Response) => {
+        try {
+            const { clienteId } = req.body;
+
+            if (!clienteId) {
+                return res.status(400).json({ error: 'Falta el clienteId' });
+            }
+
+            const jobId = await bulkInvoiceQueue.addJob(clienteId);
+            res.status(202).json({
+                message: 'Procesamiento de facturas iniciado en segundo plano',
+                jobId
+            });
+
+        } catch (error: any) {
+            if (error.message === 'NO_SALES_FOUND') {
+                return res.status(404).json({ error: 'El cliente no tiene ventas registradas' });
+            }
+            console.error('Error al iniciar el bulk download:', error);
+            res.status(500).json({ error: 'Error al procesar facturas masivas' });
+        }
+    },
+
+    // GET /sales/bulk-invoices/status/:jobId
+    getBulkJobStatus: async (req: Request, res: Response) => {
+        try {
+            const { jobId } = req.params;
+            const job = bulkInvoiceQueue.getJobStatus(jobId);
+
+            if (!job) {
+                return res.status(404).json({ error: 'Trabajo no encontrado' });
+            }
+
+            res.json(job);
+        } catch (error) {
+            console.error('Error al obtener el estado del trabajo:', error);
+            res.status(500).json({ error: 'Error al obtener el estado del trabajo' });
+        }
+    },
+
+    // GET /sales/bulk-invoices/download/:filename
+    downloadBulkZip: async (req: Request, res: Response) => {
+        try {
+            const { filename } = req.params;
+            const filePath = path.join(__dirname, '../../uploads/zips', filename);
+
+            if (!fs.existsSync(filePath)) {
+                return res.status(404).json({ error: 'El archivo ZIP no existe o ya expiró' });
+            }
+
+            res.download(filePath, filename);
+        } catch (error) {
+            console.error('Error al descargar ZIP:', error);
+            res.status(500).json({ error: 'Error al descargar el archivo' });
         }
     }
 };

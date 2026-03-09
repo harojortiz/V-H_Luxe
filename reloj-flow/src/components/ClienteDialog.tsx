@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useVentasStore } from "@/store/useVentasStore";
+import { useClientesStore } from "@/store/useClientesStore";
 import { clienteSchema, ClienteFormData } from "@/lib/validations";
 import {
   Dialog,
@@ -26,7 +26,7 @@ interface ClienteDialogProps {
 }
 
 export default function ClienteDialog({ open, onOpenChange, clienteId }: ClienteDialogProps) {
-  const { clientes, agregarCliente, actualizarCliente } = useVentasStore();
+  const { clientes, agregarCliente, actualizarCliente } = useClientesStore();
   const cliente = clienteId ? clientes.find((c) => c.customer_id === clienteId) : null;
   const isEditing = !!cliente;
 

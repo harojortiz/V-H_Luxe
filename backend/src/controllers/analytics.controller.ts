@@ -44,9 +44,9 @@ export const analyticsController = {
             // Total de productos
             const totalProducts = await prisma.product.count();
 
-            // Productos con stock bajo (menos de 10)
+            // Productos con stock bajo (menos de 5)
             const lowStockProducts = await prisma.product.count({
-                where: { stock: { lt: 10 } }
+                where: { stock: { lt: 5 } }
             });
 
             // Clientes recientes (últimos 5)
@@ -264,7 +264,7 @@ export const analyticsController = {
             // 4. Totales Generales
             const totalCustomers = await prisma.customer.count();
             const lowStockProducts = await prisma.product.count({
-                where: { stock: { lte: 10 } }
+                where: { stock: { lte: 5 } }
             });
 
             // 5. Tendencia de Ventas (últimos 7 días)
@@ -393,7 +393,7 @@ export const analyticsController = {
     // GET /analytics/low-stock - Productos con stock bajo (método faltante)
     getLowStockProducts: async (req: AuthRequest, res: Response) => {
         try {
-            const threshold = parseInt(req.query.threshold as string) || 10;
+            const threshold = parseInt(req.query.threshold as string) || 5;
 
             const lowStockProducts = await prisma.product.findMany({
                 where: {

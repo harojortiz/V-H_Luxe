@@ -9,6 +9,7 @@ import { formatCOP, formatDate } from '@/lib/formatters';
  */
 
 interface ExportVenta {
+    id: string;
     ref: string;
     modelo: string;
     cliente: string;
@@ -27,6 +28,7 @@ interface ExportVenta {
  */
 function prepareVentasData(ventas: Venta[], getClienteName: (id: string) => string): ExportVenta[] {
     return ventas.map(venta => ({
+        id: venta.id,
         ref: venta.ref || venta.product?.ref || '-',
         modelo: venta.modelo || venta.product?.nombre || '-',
         cliente: venta.customer?.name || getClienteName(venta.clienteId) || '-',
@@ -80,8 +82,9 @@ export function exportVentasToPDF(
     // Tabla
     autoTable(doc, {
         startY: 42,
-        head: [['REF', 'Modelo', 'Cliente', 'Neto', 'IVA', 'Total', 'Cuota 1', 'Cuota 2', 'Deuda', 'Fecha', 'Estado']],
+        head: [['ID', 'REF', 'Modelo', 'Cliente', 'Neto', 'IVA', 'Total', 'Cuota 1', 'Cuota 2', 'Deuda', 'Fecha', 'Estado']],
         body: data.map(v => [
+            v.id,
             v.ref,
             v.modelo,
             v.cliente,
@@ -107,17 +110,18 @@ export function exportVentasToPDF(
             fillColor: [245, 245, 245],
         },
         columnStyles: {
-            0: { cellWidth: 20 }, // REF
-            1: { cellWidth: 35 }, // Modelo
-            2: { cellWidth: 30 }, // Cliente
-            3: { cellWidth: 22, halign: 'right' }, // Neto
-            4: { cellWidth: 20, halign: 'right' }, // IVA
-            5: { cellWidth: 22, halign: 'right' }, // Total
-            6: { cellWidth: 20, halign: 'right' }, // Cuota 1
-            7: { cellWidth: 20, halign: 'right' }, // Cuota 2
-            8: { cellWidth: 22, halign: 'right' }, // Deuda
-            9: { cellWidth: 22 }, // Fecha
-            10: { cellWidth: 18 }, // Estado
+            0: { cellWidth: 15 }, // ID
+            1: { cellWidth: 15 }, // REF
+            2: { cellWidth: 35 }, // Modelo
+            3: { cellWidth: 30 }, // Cliente
+            4: { cellWidth: 22, halign: 'right' }, // Neto
+            5: { cellWidth: 20, halign: 'right' }, // IVA
+            6: { cellWidth: 22, halign: 'right' }, // Total
+            7: { cellWidth: 20, halign: 'right' }, // Cuota 1
+            8: { cellWidth: 20, halign: 'right' }, // Cuota 2
+            9: { cellWidth: 22, halign: 'right' }, // Deuda
+            10: { cellWidth: 22 }, // Fecha
+            11: { cellWidth: 18 }, // Estado
         },
     });
 
@@ -128,7 +132,7 @@ export function exportVentasToPDF(
         doc.setFontSize(8);
         doc.setTextColor(150);
         doc.text(
-            `V&H Store - Página ${i} de ${pageCount}`,
+            `V&H Luxe - Página ${i} de ${pageCount}`,
             doc.internal.pageSize.getWidth() / 2,
             doc.internal.pageSize.getHeight() - 10,
             { align: 'center' }
@@ -154,9 +158,10 @@ export function exportVentasToExcel(
     // Crear hoja de cálculo
     const wsData = [
         // Header
-        ['REF', 'Modelo', 'Cliente', 'Neto', 'IVA 19%', 'Total', 'Cuota 1', 'Cuota 2', 'Deuda', 'Fecha', 'Estado'],
+        ['ID', 'REF', 'Modelo', 'Cliente', 'Neto', 'IVA 19%', 'Total', 'Cuota 1', 'Cuota 2', 'Deuda', 'Fecha', 'Estado'],
         // Data
         ...data.map(v => [
+            v.id,
             v.ref,
             v.modelo,
             v.cliente,
@@ -169,23 +174,23 @@ export function exportVentasToExcel(
             v.fecha,
             v.estado,
         ]),
-        // Resumen
-        [],
-        ['', '', 'TOTALES:',
-            ventas.reduce((s, v) => s + v.neto, 0),
-            ventas.reduce((s, v) => s + v.iva19, 0),
-            ventas.reduce((s, v) => s + v.total, 0),
-            ventas.reduce((s, v) => s + v.cuota1, 0),
-            ventas.reduce((s, v) => s + v.cuota2, 0),
-            ventas.reduce((s, v) => s + v.deuda, 0),
-            '', ''
-        ],
     ];
+
+    wsData.push([], ['', '', '', 'TOTALES:',
+        ventas.reduce((s, v) => s + v.neto, 0),
+        ventas.reduce((s, v) => s + v.iva19, 0),
+        ventas.reduce((s, v) => s + v.total, 0),
+        ventas.reduce((s, v) => s + v.cuota1, 0),
+        ventas.reduce((s, v) => s + v.cuota2, 0),
+        ventas.reduce((s, v) => s + v.deuda, 0),
+        '', ''
+    ]);
 
     const ws = XLSX.utils.aoa_to_sheet(wsData);
 
     // Ajustar anchos de columna
     ws['!cols'] = [
+        { wch: 10 }, // ID
         { wch: 12 }, // REF
         { wch: 25 }, // Modelo
         { wch: 20 }, // Cliente
@@ -211,13 +216,14 @@ export function exportVentasToExcel(
 /**
  * Exportar productos a Excel
  */
-export function exportProductosToExcel(productos: any[], nombreArchivo: string = 'productos'): void {
+export function exportProductosToExcel(productos: { ref: string; nombre: string; categoriaId: string; costoBase: number; precioSugerido: number }[], nombreArchivo: string = 'productos'): void {
     const wsData = [
-        ['REF', 'Nombre', 'Categoría', 'Costo Base', 'Precio Sugerido', 'Margen'],
+        ['ID', 'REF', 'Nombre', 'Categoría', 'Costo Base', 'Precio Sugerido', 'Margen'],
         ...productos.map(p => [
+            (p as any).id,
             p.ref,
             p.nombre,
-            p.categoriaId,
+            (p as any).category?.nombre || p.categoriaId,
             p.costoBase,
             p.precioSugerido,
             p.precioSugerido - p.costoBase,
@@ -244,10 +250,11 @@ export function exportProductosToExcel(productos: any[], nombreArchivo: string =
 /**
  * Exportar clientes a Excel
  */
-export function exportClientesToExcel(clientes: any[], nombreArchivo: string = 'clientes'): void {
+export function exportClientesToExcel(clientes: { name: string; phone?: string; documento?: string; email?: string; direccion?: string }[], nombreArchivo: string = 'clientes'): void {
     const wsData = [
-        ['Nombre', 'Teléfono', 'Documento', 'Email', 'Dirección'],
+        ['ID', 'Nombre', 'Teléfono', 'Documento', 'Email', 'Dirección'],
         ...clientes.map(c => [
+            (c as any).customer_id,
             c.name,
             c.phone || '-',
             c.documento || '-',

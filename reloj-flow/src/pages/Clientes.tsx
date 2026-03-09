@@ -1,14 +1,24 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useVentasStore } from "@/store/useVentasStore";
-import { formatCOP } from "@/lib/formatters";
+import { useClientesStore } from "@/store/useClientesStore";
+import { formatCOP, formatDate } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { Plus, Search, Pencil, Trash2, Phone, Mail, FileText, Loader2, ChevronRight, User, Users, LayoutGrid } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { Search, Pencil, Trash2, Phone, Mail, Loader2, ChevronRight, User, Users, ShoppingBag, Receipt, X, DollarSign, TrendingUp } from "lucide-react";
 import ClienteDialog from "@/components/ClienteDialog";
 import { CustomerFilterBar } from "@/components/CustomerFilterBar";
+import { CustomerSalesSheet } from "@/components/CustomerSalesSheet";
 import { CustomerCardSkeleton } from "@/components/skeletons";
+import { BulkImportDialog } from "@/components/BulkImportDialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,24 +31,32 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { downloadInvoice } from "@/services/salesService";
 
 export default function Clientes() {
+  const { ventas } = useVentasStore();
   const {
-    ventas,
     eliminarCliente,
     clientes,
     obtenerClientes,
     cargarMasClientes,
-    customersHasMore,
-    customersIsLoading,
-    customerFilters,
-    setCustomerFilters
-  } = useVentasStore();
+    hasMore: customersHasMore,
+    isLoading: customersIsLoading,
+    filters: customerFilters,
+    setFilters: setCustomerFilters
+  } = useClientesStore();
+
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
 
   const [clienteDialogOpen, setClienteDialogOpen] = useState(false);
   const [clienteEditando, setClienteEditando] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [clienteAEliminar, setClienteAEliminar] = useState<string | null>(null);
+  const [ventasSheetOpen, setVentasSheetOpen] = useState(false);
+  const [clienteSeleccionado, setClienteSeleccionado] = useState<{ id: string; name: string } | null>(null);
+  const [downloadingInvoice, setDownloadingInvoice] = useState<string | null>(null);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
 
   // Observer for infinite scroll
   const observer = useRef<IntersectionObserver | null>(null);
@@ -68,7 +86,7 @@ export default function Clientes() {
       newParams.delete('action');
       setSearchParams(newParams, { replace: true });
     }
-  }, [searchParams]);
+  }, [searchParams, obtenerClientes, setSearchParams]);
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setCustomerFilters({ search: e.target.value });
@@ -114,6 +132,53 @@ export default function Clientes() {
     }
   };
 
+  const handleVerVentasCliente = (clienteId: string, clienteName: string) => {
+    setClienteSeleccionado({ id: clienteId, name: clienteName });
+    setVentasSheetOpen(true);
+  };
+
+  const handleDownloadInvoice = async (ventaId: string) => {
+    setDownloadingInvoice(ventaId);
+    try {
+      await downloadInvoice(ventaId);
+    } catch {
+      toast.error("No se pudo descargar la factura");
+    } finally {
+      setDownloadingInvoice(null);
+    }
+  };
+
+  const handleImportarClientes = async (data: Record<string, string | number | null | undefined>[]) => {
+    let successCount = 0;
+    let errorCount = 0;
+
+    for (const item of data) {
+      if (!item['Nombre']) continue; // Evitar vacíos 
+      try {
+        await useClientesStore.getState().agregarCliente({
+          name: item['Nombre'] ? String(item['Nombre']) : '',
+          email: item['Email'] ? String(item['Email']) : null,
+          phone: item['Teléfono'] ? String(item['Teléfono']) : null,
+          direccion: item['Dirección'] ? String(item['Dirección']) : null,
+          documento: item['Documento'] ? String(item['Documento']) : null
+        });
+        successCount++;
+      } catch (error) {
+        console.error("Error importando cliente:", item, error);
+        errorCount++;
+      }
+    }
+
+    if (errorCount > 0) {
+      toast.warning(`Se cargaron ${successCount} clientes. ${errorCount} fallaron.`);
+    } else {
+      toast.success(`Importación finalizada. ${successCount} clientes añadidos al CRM.`);
+    }
+
+    // Recargar
+    obtenerClientes(true);
+  };
+
   return (
     <div className="space-y-6 pb-20 md:pb-8">
       {/* Header Estilo Luxe - Clientes */}
@@ -131,6 +196,18 @@ export default function Clientes() {
               </p>
             </div>
           </div>
+          {isAdmin && (
+            <div className="flex gap-3">
+              <Button
+                variant="ghost"
+                onClick={() => setImportDialogOpen(true)}
+                className="h-11 px-4 rounded-xl border border-white/20 bg-white/10 text-white hover:bg-white/20 font-bold backdrop-blur-sm"
+              >
+                <Users className="w-4 h-4 mr-2" />
+                Importar
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Decoración Luxe */}
@@ -173,86 +250,99 @@ export default function Clientes() {
             return (
               <Card
                 key={cliente?.customer_id || index}
-                className="luxe-card border-none hover:translate-y-[-4px] group"
+                className="luxe-card border-none group overflow-hidden hover:translate-y-[-4px] transition-all duration-500 bg-white/40 dark:bg-black/20 backdrop-blur-2xl flex flex-col h-[340px]"
                 ref={isLastElement ? lastElementRef : null}
               >
-                <div className="flex items-start justify-between mb-6">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-secondary flex items-center justify-center text-muted-foreground">
-                      <User className="w-6 h-6" />
+                <div className="p-6 flex flex-col h-full">
+                  {/* Header: Avatar & Actions */}
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-center gap-4">
+                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-accent/20 to-accent/5 flex items-center justify-center text-accent border border-accent/10 shadow-inner group-hover:scale-110 transition-transform duration-500">
+                        <User className="w-7 h-7" />
+                      </div>
+                      <div className="overflow-hidden">
+                        <h3 className="text-xl font-black text-foreground leading-tight truncate group-hover:text-accent transition-colors">
+                          {cliente?.name}
+                        </h3>
+                        {cliente?.documento && (
+                          <p className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.2em] mt-1.5 opacity-60">
+                            DOC: {cliente?.documento}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="text-lg font-bold text-primary dark:text-white leading-tight">
-                        {cliente?.name}
-                      </h3>
-                      {cliente?.documento && (
-                        <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mt-1">
-                          DOC: {cliente?.documento}
-                        </p>
+                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-all duration-300">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleEditarCliente(cliente?.customer_id)}
+                        className="h-8 w-8 rounded-full hover:bg-black/5 dark:hover:bg-white/10"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      {isAdmin && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleEliminarClick(cliente?.customer_id)}
+                          className="h-8 w-8 rounded-full hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
                       )}
                     </div>
                   </div>
-                  <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleEditarCliente(cliente?.customer_id)}
-                      className="h-8 w-8 rounded-lg text-muted-foreground hover:text-primary"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleEliminarClick(cliente?.customer_id)}
-                      className="h-8 w-8 rounded-lg text-muted-foreground hover:text-red-600"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
 
-                <div className="space-y-3 mb-8">
-                  {cliente?.phone && (
-                    <div className="flex items-center gap-3 text-sm font-medium text-muted-foreground">
-                      <div className="w-8 h-8 rounded-lg bg-secondary/50 flex items-center justify-center shrink-0">
-                        <Phone className="w-4 h-4" />
+                  {/* Contact Info */}
+                  <div className="space-y-2.5 mb-6 flex-grow">
+                    {cliente?.phone && (
+                      <div className="flex items-center gap-3 text-xs font-bold text-muted-foreground/80 hover:text-foreground transition-colors group/item">
+                        <Phone className="w-3.5 h-3.5 text-accent/60 group-hover/item:text-accent transition-colors" />
+                        {cliente?.phone}
                       </div>
-                      {cliente?.phone}
+                    )}
+                    {cliente?.email && (
+                      <div className="flex items-center gap-3 text-xs font-bold text-muted-foreground/80 hover:text-foreground transition-colors group/item">
+                        <Mail className="w-3.5 h-3.5 text-accent/60 group-hover/item:text-accent transition-colors" />
+                        <span className="truncate">{cliente?.email}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Statistics Grid */}
+                  <div className="grid grid-cols-2 gap-4 py-4 border-t border-black/5 dark:border-white/5">
+                    <button
+                      onClick={() => handleVerVentasCliente(cliente.customer_id!, cliente.name)}
+                      className="flex flex-col items-start gap-1 group/stat hover:translate-x-1 transition-transform"
+                    >
+                      <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/40">Compras</span>
+                      <div className="flex items-center gap-1.5 font-black text-sm">
+                        <ShoppingBag className="w-4 h-4 text-accent" />
+                        {stats.compras} Vtas
+                        <ChevronRight className="w-3 h-3 text-accent opacity-0 group-hover/stat:opacity-100 transition-all -translate-x-2 group-hover/stat:translate-x-0" />
+                      </div>
+                    </button>
+                    <div className="flex flex-col items-end gap-1">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/40">Inversión Total</span>
+                      <span className="font-black text-sm text-foreground">
+                        {formatCOP(stats.totalCompras)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Debt Indicator - Elegant floating style */}
+                  {stats.deudaTotal > 0 && (
+                    <div className="mt-2 p-3 rounded-2xl bg-destructive/10 border border-destructive/10 flex justify-between items-center text-destructive animate-pulse-subtle">
+                      <div className="flex flex-col">
+                        <span className="text-[8px] font-black uppercase tracking-widest opacity-70">Saldo Pendiente</span>
+                        <span className="text-sm font-black">{formatCOP(stats.deudaTotal)}</span>
+                      </div>
+                      <div className="w-8 h-8 rounded-full bg-destructive/20 flex items-center justify-center">
+                        <DollarSign className="w-4 h-4" />
+                      </div>
                     </div>
                   )}
-                  {cliente?.email && (
-                    <div className="flex items-center gap-3 text-sm font-medium text-muted-foreground">
-                      <div className="w-8 h-8 rounded-lg bg-secondary/50 flex items-center justify-center shrink-0">
-                        <Mail className="w-4 h-4" />
-                      </div>
-                      <span className="truncate">{cliente?.email}</span>
-                    </div>
-                  )}
                 </div>
-
-                <div className="grid grid-cols-2 gap-4 pt-6 border-t border-border/40">
-                  <div className="space-y-1">
-                    <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">Total Compras</p>
-                    <p className="text-sm font-bold text-primary flex items-center gap-1.5">
-                      <LayoutGrid className="w-3.5 h-3.5 text-muted-foreground/40" />
-                      {stats.compras} pedidos
-                    </p>
-                  </div>
-                  <div className="space-y-1 text-right">
-                    <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">Ingresos</p>
-                    <p className="text-base font-black text-accent">
-                      {formatCOP(stats.totalCompras)}
-                    </p>
-                  </div>
-                </div>
-
-                {stats.deudaTotal > 0 && (
-                  <div className="mt-4 p-3 rounded-xl bg-destructive/5 border border-destructive/10 flex justify-between items-center text-destructive">
-                    <span className="text-[10px] font-bold uppercase tracking-widest">Saldo Pendiente</span>
-                    <span className="text-sm font-black">{formatCOP(stats.deudaTotal)}</span>
-                  </div>
-                )}
               </Card>
             );
           })}
@@ -274,19 +364,38 @@ export default function Clientes() {
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent className="rounded-[2rem] border-none p-8">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-xl font-bold">Delete Customer?</AlertDialogTitle>
+            <AlertDialogTitle className="text-xl font-bold">¿Eliminar Cliente?</AlertDialogTitle>
             <AlertDialogDescription className="text-slate-500 font-medium pt-2">
-              This will permanently remove the customer profile. This action cannot be undone.
+              Se eliminará el perfil permanentemente. Esta acción no se puede deshacer.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="pt-6">
-            <AlertDialogCancel className="rounded-xl border-border h-11 px-6 font-semibold">Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="rounded-xl border-border h-11 px-6 font-semibold">Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={handleEliminarConfirm} className="rounded-xl bg-red-600 hover:bg-red-700 h-11 px-6 font-bold shadow-lg shadow-red-100">
-              Delete Profile
+              Eliminar Perfil
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <BulkImportDialog
+        open={importDialogOpen}
+        onOpenChange={setImportDialogOpen}
+        entityName="Clientes"
+        description="Agrega nuevos prospectos a tu CRM de Luxe con un archivo Excel."
+        expectedColumns={['Nombre', 'Documento', 'Teléfono', 'Email', 'Dirección', 'Notas']}
+        templateFileName="plantilla_clientes"
+        onImport={handleImportarClientes}
+      />
+
+      {clienteSeleccionado && (
+        <CustomerSalesSheet
+          open={ventasSheetOpen}
+          onOpenChange={setVentasSheetOpen}
+          customerId={clienteSeleccionado.id}
+          customerName={clienteSeleccionado.name}
+        />
+      )}
     </div>
   );
 }

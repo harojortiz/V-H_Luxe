@@ -8,14 +8,14 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import { useVentasStore } from "@/store/useVentasStore";
+import { useProductosStore } from "@/store/useProductosStore";
 import { X, SlidersHorizontal, ArrowUpDown } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { Sparkles, Gem } from "lucide-react";
 
 export function ProductFilterBar() {
-    const { productsFilters, setProductFilters } = useVentasStore();
+    const { filters: productsFilters, setFilters: setProductFilters } = useProductosStore();
 
     const handleMinPriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const val = e.target.value ? parseFloat(e.target.value) : undefined;
@@ -50,7 +50,7 @@ export function ProductFilterBar() {
             {/* Filtro de Stock */}
             <Select
                 value={productsFilters.stockStatus || "all"}
-                onValueChange={(val) => setProductFilters({ stockStatus: val === "all" ? undefined : val as any })}
+                onValueChange={(val) => setProductFilters({ stockStatus: val === "all" ? undefined : val as "available" | "low" | "out" })}
             >
                 <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="Estado del Stock" />
@@ -115,7 +115,7 @@ export function ProductFilterBar() {
             {/* Ordenamiento */}
             <Select
                 value={productsFilters.ordenPrecio || "none"}
-                onValueChange={(val) => setProductFilters({ ordenPrecio: val === "none" ? undefined : val as any })}
+                onValueChange={(val) => setProductFilters({ ordenPrecio: val === "none" ? undefined : val as "asc" | "desc" })}
             >
                 <SelectTrigger className="w-[180px] border-dashed">
                     <ArrowUpDown className="mr-2 h-4 w-4 text-muted-foreground" />

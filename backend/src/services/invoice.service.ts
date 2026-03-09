@@ -42,16 +42,16 @@ export const invoiceService = {
                 // --- HEADER ---
                 doc
                     .fontSize(20)
-                    .text('V&H Store', { align: 'center' })
+                    .text('V&H LUXE', { align: 'center' })
                     .fontSize(10)
-                    .text('Luxury Timepieces', { align: 'center' })
+                    .text('Alta Relojería - Luxury Timepieces', { align: 'center' })
                     .moveDown();
 
                 // --- INVOICE INFO ---
                 doc
                     .fontSize(12)
                     .text(`Factura de Venta`, { align: 'right' })
-                    .text(`N°: ${data.saleId.slice(0, 8).toUpperCase()}`, { align: 'right' })
+                    .text(`N°: ${data.saleId}`, { align: 'right' })
                     .text(`Fecha: ${new Date(data.date).toLocaleDateString('es-CO')}`, { align: 'right' })
                     .moveDown();
 

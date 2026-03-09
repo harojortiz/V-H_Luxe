@@ -3,6 +3,7 @@ import prisma from '../lib/prisma';
 import { createPaymentSchema, updatePaymentSchema } from '../schemas/payment.schema';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { auditService } from '../services/audit.service';
+import { getNextId } from '../lib/idGenerator';
 
 export const paymentsController = {
     // GET /payments/sale/:saleId - Obtener pagos de una venta
@@ -50,8 +51,10 @@ export const paymentsController = {
             }
 
             // Crear el pago
+            const id = await getNextId('payment');
             const payment = await prisma.payment.create({
                 data: {
+                    id,
                     saleId: validatedData.saleId,
                     monto: validatedData.monto,
                     fecha: validatedData.fecha ? new Date(validatedData.fecha) : new Date(),

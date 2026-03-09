@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import prisma from '../lib/prisma';
 import { createCategorySchema, updateCategorySchema } from '../schemas/category.schema';
+import { getNextId } from '../lib/idGenerator';
 
 export const categoriesController = {
     // GET /categories
@@ -44,8 +45,14 @@ export const categoriesController = {
         try {
             const validatedData = createCategorySchema.parse(req.body);
 
+            // Generar ID consecutivo
+            const id = await getNextId('category');
+
             const category = await prisma.category.create({
-                data: validatedData,
+                data: {
+                    ...validatedData,
+                    id,
+                },
             });
 
             res.status(201).json(category);

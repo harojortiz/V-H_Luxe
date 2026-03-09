@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useVentasStore } from "@/store/useVentasStore";
+import { useProductosStore } from "@/store/useProductosStore";
 import { formatCOP } from "@/lib/formatters";
 import { DashboardCard } from "@/components/DashboardCard";
 import { SalesChart } from "@/components/SalesChart";
@@ -14,13 +14,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MetricCardSkeleton, ChartSkeleton } from "@/components/skeletons";
 import { CardHeader, CardContent } from "@/components/ui/card";
 import { toast } from "sonner";
-import { analyticsService, AnalyticsSummary, SalesByMonth, SalesByCategory, TopProduct, TopCustomer } from "@/services/analyticsService";
+import { analyticsService, AnalyticsSummary, SalesByMonth, SalesByCategory, TopProduct, TopCustomer, LowStockProduct } from "@/services/analyticsService";
 
 // Colores para el gráfico de pie
 const COLORS = ['#d4a574', '#8b7355', '#c9b896', '#a08d6c', '#e0c9a6', '#6b5a3c'];
 
 export default function Dashboard() {
-  const { categorias } = useVentasStore();
+  const { categorias } = useProductosStore();
   const navigate = useNavigate();
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState<string | null>(null);
 
@@ -30,7 +30,7 @@ export default function Dashboard() {
   const [salesByCategory, setSalesByCategory] = useState<SalesByCategory[]>([]);
   const [topProducts, setTopProducts] = useState<TopProduct[]>([]);
   const [topCustomers, setTopCustomers] = useState<TopCustomer[]>([]);
-  const [lowStockProducts, setLowStockProducts] = useState<any[]>([]);
+  const [lowStockProducts, setLowStockProducts] = useState<LowStockProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // Cargar datos de analytics
@@ -73,7 +73,7 @@ export default function Dashboard() {
     };
 
     loadAnalytics();
-  }, []);
+  }, [navigate]);
 
   const now = new Date();
   const añoActual = now.getFullYear();
@@ -168,18 +168,18 @@ export default function Dashboard() {
           </div>
 
           {summary && (
-            <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md px-6 py-3 rounded-2xl border border-white/20 shadow-xl">
+            <div className="flex items-center gap-3 bg-white/5 dark:bg-black/40 backdrop-blur-xl px-6 py-3 rounded-2xl border border-white/20 shadow-xl transition-all hover:bg-white/10 liquid-glass-hover">
               {summary.comparativa.variacionPorcentual >= 0 ? (
-                <TrendingUp className="w-5 h-5 text-accent" />
+                <TrendingUp className="w-5 h-5 text-green-400" />
               ) : (
-                <TrendingDown className="w-5 h-5 text-destructive" />
+                <TrendingDown className="w-5 h-5 text-red-400" />
               )}
               <span className={cn(
                 "text-sm font-black",
-                summary.comparativa.variacionPorcentual >= 0 ? "text-accent" : "text-destructive"
+                summary.comparativa.variacionPorcentual >= 0 ? "text-green-400" : "text-red-400"
               )}>
                 {summary.comparativa.variacionPorcentual >= 0 ? '+' : ''}{summary.comparativa.variacionPorcentual}%
-                <span className="text-white/60 font-medium ml-2 font-mono">vs mes anterior</span>
+                <span className="text-white/60 font-medium ml-2 font-mono tracking-tighter">vs mes anterior</span>
               </span>
             </div>
           )}
@@ -318,7 +318,7 @@ export default function Dashboard() {
 
       {/* Top Clientes */}
       <Card className="luxe-card border-none overflow-hidden p-0">
-        <div className="p-6 border-b border-border/50 bg-muted/30">
+        <div className="p-6 border-b border-white/10 bg-white/5 dark:bg-black/20">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center">
@@ -326,7 +326,7 @@ export default function Dashboard() {
               </div>
               <h3 className="text-lg font-bold">Clientes Exclusivos</h3>
             </div>
-            <Button variant="ghost" size="sm" onClick={() => navigate('/clientes')} className="text-accent hover:text-accent/80 font-bold text-xs uppercase tracking-widest">
+            <Button variant="ghost" size="sm" onClick={() => navigate('/clientes')} className="text-accent hover:text-accent/80 font-bold text-[10px] uppercase tracking-widest">
               Ver Catálogo <ArrowUpRight className="w-4 h-4 ml-2" />
             </Button>
           </div>
@@ -341,7 +341,7 @@ export default function Dashboard() {
                   <div className={cn(
                     "w-10 h-10 rounded-xl flex items-center justify-center text-sm font-black transition-all",
                     index === 0 ? "bg-accent text-white shadow-lg shadow-accent/20" :
-                      "bg-muted text-muted-foreground"
+                      "bg-white/10 dark:bg-black/40 text-muted-foreground"
                   )}>
                     0{index + 1}
                   </div>

@@ -8,7 +8,7 @@ datasource db {
 }
 
 model User {
-  id            String         @id @default(uuid())
+  id            String         @id
   email         String?
   password      String
   name          String
@@ -22,7 +22,7 @@ model User {
 }
 
 model RefreshToken {
-  id        String   @id @default(uuid())
+  id        String   @id
   token     String   @unique
   userId    String
   expiresAt DateTime
@@ -34,7 +34,7 @@ model RefreshToken {
 }
 
 model AuditLog {
-  id        String   @id @default(uuid())
+  id        String   @id
   userId    String?
   action    String
   entity    String
@@ -47,7 +47,7 @@ model AuditLog {
 }
 
 model Customer {
-  customer_id String   @id @default(uuid())
+  customer_id String   @id
   name        String
   phone       String?
   documento   String?  @unique
@@ -61,7 +61,7 @@ model Customer {
 }
 
 model Category {
-  id          String    @id @default(uuid())
+  id          String    @id
   nombre      String
   descripcion String?
   color       String
@@ -74,17 +74,17 @@ model Category {
 }
 
 model Product {
-  id             String   @id @default(uuid())
+  id             String   @id
   ref            String   @unique
   nombre         String
   costoBase      Float
   precioSugerido Float
   imagen         String?
-  stock          Int      @default(0)
-  stockMinimo    Int      @default(5)
   categoriaId    String
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+  stock          Int      @default(0)
+  stockMinimo    Int      @default(5)
   category       Category @relation(fields: [categoriaId], references: [id], onDelete: Cascade)
   sales          Sale[]
 
@@ -92,48 +92,46 @@ model Product {
 }
 
 model Sale {
-  id          String   @id @default(uuid())
+  id          String    @id
   modeloId    String
   ref         String?
   modelo      String?
   neto        Float
   iva19       Float
   total       Float
-  cuota1      Float    @default(0)
-  cuota2      Float    @default(0)
+  cuota1      Float     @default(0)
+  cuota2      Float     @default(0)
   deuda       Float
   venta       Float
   ganancias   Float
   clienteId   String
-  fecha       DateTime @default(now())
+  fecha       DateTime  @default(now())
   estado      String
   notas       String?
   costoBase   Float?
   categoriaId String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
   invoiceUrl  String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
-  // Relaciones
-  product     Product  @relation(fields: [modeloId], references: [id], onDelete: Cascade)
-  customer    Customer @relation(fields: [clienteId], references: [customer_id], onDelete: Cascade)
-  category    Category @relation(fields: [categoriaId], references: [id], onDelete: Cascade)
   payments    Payment[]
+  category    Category  @relation(fields: [categoriaId], references: [id], onDelete: Cascade)
+  customer    Customer  @relation(fields: [clienteId], references: [customer_id], onDelete: Cascade)
+  product     Product   @relation(fields: [modeloId], references: [id], onDelete: Cascade)
 
   @@map("sales")
 }
 
 model Payment {
-  id        String   @id @default(uuid())
+  id        String   @id
   saleId    String
-  sale      Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
   monto     Float
   fecha     DateTime @default(now())
   metodo    String
   notas     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
+  sale      Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
   @@map("payments")
 }
 

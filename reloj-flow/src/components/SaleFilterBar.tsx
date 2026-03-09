@@ -34,6 +34,7 @@ export function SaleFilterBar() {
             paymentMethod: undefined,
             fechaDesde: undefined,
             fechaHasta: undefined,
+            clienteId: undefined,
         });
     };
 
@@ -43,7 +44,8 @@ export function SaleFilterBar() {
         salesFilters.estado,
         salesFilters.paymentMethod,
         salesFilters.fechaDesde,
-        salesFilters.fechaHasta
+        salesFilters.fechaHasta,
+        salesFilters.clienteId
     ].filter(Boolean).length;
 
     return (
@@ -58,6 +60,7 @@ export function SaleFilterBar() {
                         placeholder="Desde"
                         value={salesFilters.fechaDesde || ''}
                         onChange={(e) => setSalesFilters({ fechaDesde: e.target.value })}
+                        aria-label="Filtrar desde fecha"
                     />
                 </div>
                 <span className="text-muted-foreground">-</span>
@@ -68,6 +71,7 @@ export function SaleFilterBar() {
                         placeholder="Hasta"
                         value={salesFilters.fechaHasta || ''}
                         onChange={(e) => setSalesFilters({ fechaHasta: e.target.value })}
+                        aria-label="Filtrar hasta fecha"
                     />
                 </div>
             </div>
@@ -156,6 +160,21 @@ export function SaleFilterBar() {
                     </div>
                 </PopoverContent>
             </Popover>
+
+            {/* Cliente Activo Badge */}
+            {salesFilters.clienteId && (
+                <Badge
+                    variant="default"
+                    className="h-9 px-3 rounded-xl bg-accent text-white border-none flex items-center gap-2"
+                >
+                    <CreditCard className="w-3 h-3" />
+                    Filtrando por Cliente
+                    <X
+                        className="w-3 h-3 cursor-pointer hover:bg-white/20 rounded-full"
+                        onClick={() => setSalesFilters({ clienteId: undefined })}
+                    />
+                </Badge>
+            )}
 
             {/* Botón Limpiar */}
             {activeFiltersCount > 0 && (
